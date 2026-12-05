@@ -19,8 +19,9 @@
 agent-bridge 的上游来源单独保留：
 
 - `.git/upstream/agent-bridge.git` 裸镜像
-- `upstream` 远端 URL
-- 快照基线 `8dbd21c17f1e5b599fb2ca3081877019989528c5`
+- `agent-bridge-upstream` 远端（`shaylanwu/agent-bridge`，分支 `main`）
+- 快照来源：旧 fork `master` @ `8dbd21c17f1e5b599fb2ca3081877019989528c5`
+- 上游同步基线：merge-base `295b1da729cad30076ea58b252e158dc9ad8fc55`
 
 详见 [upstream-sync.md](upstream-sync.md)。
 

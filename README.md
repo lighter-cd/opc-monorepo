@@ -70,9 +70,11 @@ npm run dev -w agent-bridge-service
 
 agent-bridge 的完整历史没有导入本仓库（按快照策略），但已保留：
 
-- 上游远端配置：`upstream = https://github.com/shaylanwu/agent-bridge.git`
+- 上游远端配置：`upstream = https://github.com/shaylanwu/agent-bridge.git`（分支 `main`）
 - 本地裸镜像：`.git/upstream/agent-bridge.git`
-- 快照基线：`8dbd21c17f1e5b599fb2ca3081877019989528c5`
+- 快照来源：旧 fork `master` @ `8dbd21c17f1e5b599fb2ca3081877019989528c5`
+- 初始 diff 基线：merge-base `295b1da729cad30076ea58b252e158dc9ad8fc55`
+- 最近抓取：`upstream/main` @ `954de24`（`v1.3.0-2`），旧 fork 领先 9、落后 47
 
 后续同步方法见 [docs/upstream-sync.md](docs/upstream-sync.md)。
 
