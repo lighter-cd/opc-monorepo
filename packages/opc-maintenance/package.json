@@ -1,6 +1,6 @@
 {
   "name": "@opc/maintenance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "OPC device maintenance executor: capability pack lifecycle, assistant config, project record deletion",
   "license": "MIT",
@@ -20,6 +20,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && npm run build -w @opc/agent-bridge-plugin-opc",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @opc/agent-bridge-plugin-opc",
     "test": "vitest run && npm test -w @opc/agent-bridge-plugin-opc",
     "test:watch": "vitest",

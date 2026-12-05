@@ -1,9 +1,17 @@
 {
   "name": "opc-hub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Platform-side app for Agent Bridge: bind devices, run tasks, and watch every bridge live in a browser",
   "license": "MIT",
+  "files": [
+    "dist",
+    "public",
+    "docs",
+    "README.md",
+    "AGENTS.md",
+    ".env.example"
+  ],
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -11,6 +19,7 @@
   "scripts": {
     "dev": "npm run build && tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "start": "node dist/main.js",
     "test": "vitest run",

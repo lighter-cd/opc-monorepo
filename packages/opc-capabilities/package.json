@@ -1,6 +1,6 @@
 {
   "name": "@opc/capabilities",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "OPC capability pack: read-only project scan CLI, MCP server and skills",
   "license": "MIT",
@@ -21,6 +21,7 @@
   ],
   "scripts": {
     "build": "npm run clean && tsc -p tsconfig.json",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm run manifest && npm pack --ignore-scripts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

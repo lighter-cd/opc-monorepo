@@ -1,12 +1,14 @@
 {
   "name": "opc_agent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "",
   "main": "index.js",
   "scripts": {
     "start": "tsx src/index.ts",
     "dev": "tsx watch src/index.ts",
     "todo": "tsx scripts/todo.ts",
+    "build": "tsc -p tsconfig.json",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

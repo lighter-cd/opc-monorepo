@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "pack": {
     "id": "opc-capabilities",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "ref": "dev",
     "commit": "dev",
     "minNode": "24"
@@ -11,7 +11,7 @@
     {
       "id": "project-scan",
       "kind": "cli",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "entry": "dist/cli/project-scan.js",
       "targets": [
         "cli"
@@ -21,7 +21,7 @@
     {
       "id": "opc-projects",
       "kind": "mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "entry": "dist/mcp/server.js",
       "targets": [
         "claude-code",
@@ -39,7 +39,7 @@
     {
       "id": "project-discovery",
       "kind": "skill",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "path": "skills/project-discovery",
       "targets": [
         "claude-code",

@@ -34,6 +34,24 @@ npx turbo run test --filter=agent-bridge-service
 npm run dev -w opc-hub
 ```
 
+## 本地包构建（版本自增）
+
+五个顶层项目支持 `build:bump`：先把当前 patch 版本 +1，再构建，最后执行 `npm pack` 生成 tgz。
+
+```bash
+# 五个包一起（agent-bridge、opc-hub、opc-program-agent、opc-capabilities、opc-maintenance）
+npm run build:bump
+
+# 单个包
+npm run build:bump -w opc-hub
+npm run build:bump -w agent-bridge-service
+npx turbo run build:bump --filter=@opc/capabilities
+```
+
+版本示例：`1.0.0 → 1.0.1`、`0.2.0 → 0.2.1`。生成的 `*.tgz` 已被根 `.gitignore` 忽略。
+
+> 现有 `npm run build` 不变，不会修改版本号。
+
 ## 远程仓库
 
 | remote | URL | 用途 |
