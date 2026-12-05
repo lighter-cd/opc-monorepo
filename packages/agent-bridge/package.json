@@ -18,7 +18,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && node ../../scripts/pack-to-dist.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "tsx src/cli.ts",

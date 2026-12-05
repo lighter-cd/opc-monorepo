@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "build": "npm run clean && tsc -p tsconfig.json",
-    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm run manifest && npm pack --ignore-scripts",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm run manifest && node ../../scripts/pack-to-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

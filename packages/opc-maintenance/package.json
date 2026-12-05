@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && npm run build -w @opc/agent-bridge-plugin-opc",
-    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && node ../../scripts/pack-to-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @opc/agent-bridge-plugin-opc",
     "test": "vitest run && npm test -w @opc/agent-bridge-plugin-opc",
     "test:watch": "vitest",

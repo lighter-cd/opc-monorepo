@@ -19,7 +19,7 @@
   "scripts": {
     "dev": "npm run build && tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
-    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && npm pack --ignore-scripts",
+    "build:bump": "node ../../scripts/bump-build-version.mjs && npm run build && node ../../scripts/pack-to-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "start": "node dist/main.js",
     "test": "vitest run",

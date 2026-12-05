@@ -48,7 +48,16 @@ npm run build:bump -w agent-bridge-service
 npx turbo run build:bump --filter=@opc/capabilities
 ```
 
-版本示例：`1.0.0 → 1.0.1`、`0.2.0 → 0.2.1`。生成的 `*.tgz` 已被根 `.gitignore` 忽略。
+版本示例：`1.0.0 → 1.0.1`、`0.2.0 → 0.2.1`。所有 `*.tgz` 统一输出到仓库根目录的 `dist/`，并已被根 `.gitignore` 忽略。
+
+```text
+dist/
+├── agent-bridge-service-1.0.1.tgz
+├── opc-hub-0.1.1.tgz
+├── opc_agent-1.0.1.tgz
+├── opc-capabilities-0.2.1.tgz
+└── opc-maintenance-0.1.1.tgz
+```
 
 > 现有 `npm run build` 不变，不会修改版本号。
 
