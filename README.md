@@ -19,6 +19,67 @@ OPC 全栈 Node.js 单仓库，使用 npm workspaces + Turborepo 统一管理。
 | `packages/opc-maintenance` | `@opc/maintenance` | 设备维护执行器：能力包生命周期、助手配置、项目记录删除 |
 | `packages/opc-maintenance/packages/agent-bridge-plugin-opc` | `@opc/agent-bridge-plugin-opc` | agent-bridge 的 OPC 维护插件 |
 
+## 总体使用流程（推荐）
+
+下面是一条从零到可用的最短路径。
+
+### 1. 安装依赖并启动平台
+
+```bash
+npm install
+npm run dev -w opc-hub        # 平台看板 http://127.0.0.1:8788
+```
+
+### 2. 构建本地包（版本自增 + 统一 tgz）
+
+```bash
+npm run build:bump
+# 六个本地包的 patch 版本各 +1，构建后把 tgz 统一放到根目录 dist/
+```
+
+### 3. 首次绑定设备（只需一次）
+
+```bash
+# 另开一个终端；绑定成功后可以 Ctrl+C，安装插件不要求保持连接
+agent-bridge connect http://127.0.0.1:8788
+```
+
+### 4. 一键安装 OPC 插件
+
+```bash
+# packed：从根目录 dist/*.tgz 安装，并通过批准
+agent-bridge plugins install opc --yes
+
+# 查看结果；预期 opc 为“已批准”
+agent-bridge plugins list
+```
+
+这一步会同时安装 `@opc/agent-bridge-plugin-opc`、`opc-maintenance`、`opc-capabilities`，
+写入 `[plugins.opc]`，并绑定插件版本与入口 sha256。
+
+### 5. 重新连接，加载插件
+
+```bash
+# 插件在进程启动时加载；安装完成后需要重新 connect
+agent-bridge connect http://127.0.0.1:8788
+```
+
+平台侧确认设备的 `hello.plugins` 包含 `opc` 及其方法后，就可以发起维护请求。
+
+### dev 模式（软链，不打包）
+
+```bash
+npm run build
+npm run manifest -w @opc/capabilities
+agent-bridge plugins install opc --dev --yes
+agent-bridge plugins list
+```
+
+dev 模式会把插件和维护器软链到源目录，能力包的 `dist`/`skills` 也指向源目录，不会生成 tgz。
+重新 build 后如果插件入口变化，需要重新执行一次安装/批准。
+
+> 如果 `agent-bridge` 不在 PATH，可把命令中的 `agent-bridge` 换成 `npx agent-bridge`。
+
 ## 常用命令
 
 ```bash
