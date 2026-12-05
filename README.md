@@ -36,30 +36,32 @@ npm run dev -w opc-hub
 
 ## 本地包构建（版本自增）
 
-五个顶层项目支持 `build:bump`：先把当前 patch 版本 +1，再构建，最后执行 `npm pack` 生成 tgz。
+六个本地包支持 `build:bump`：先把当前 patch 版本 +1，再构建，最后执行 `npm pack` 生成 tgz。
 
 ```bash
-# 五个包一起（agent-bridge、opc-hub、opc-program-agent、opc-capabilities、opc-maintenance）
+# 六个包一起（串行，避免 maintenance 与插件同时写插件 dist）
 npm run build:bump
 
 # 单个包
 npm run build:bump -w opc-hub
 npm run build:bump -w agent-bridge-service
+npm run build:bump -w @opc/agent-bridge-plugin-opc
 npx turbo run build:bump --filter=@opc/capabilities
 ```
 
-版本示例：`1.0.0 → 1.0.1`、`0.2.0 → 0.2.1`。所有 `*.tgz` 统一输出到仓库根目录的 `dist/`，并已被根 `.gitignore` 忽略。
+版本示例：`1.0.0 → 1.0.1`、`0.2.0 → 0.2.1`、`0.1.0 → 0.1.1`。所有 `*.tgz` 统一输出到仓库根目录的 `dist/`，并已被根 `.gitignore` 忽略。
 
 ```text
 dist/
 ├── agent-bridge-service-1.0.1.tgz
+├── opc-agent-bridge-plugin-opc-0.1.1.tgz
 ├── opc-hub-0.1.1.tgz
 ├── opc_agent-1.0.1.tgz
 ├── opc-capabilities-0.2.1.tgz
 └── opc-maintenance-0.1.1.tgz
 ```
 
-> 现有 `npm run build` 不变，不会修改版本号。
+> 现有 `npm run build` 不变，不会修改版本号。根级 `build:bump` 使用 `--concurrency=1` 串行执行；单独用 `turbo run build:bump` 时如需避免重复构建，也建议加 `--concurrency=1`。
 
 ## 远程仓库
 

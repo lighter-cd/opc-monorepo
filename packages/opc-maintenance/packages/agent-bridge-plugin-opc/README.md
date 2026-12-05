@@ -7,18 +7,17 @@
 开发期该包只以本地目录/本地 tarball 形式使用，**不发布到 npm**。
 插件不会被自动安装或自动启用。设备用户必须：
 
-1. 安装 npm 包到本地插件目录：
+1. 安装本地 tarball 到插件目录：
    ```bash
    mkdir -p ~/.agent-bridge/plugins
    cd ~/.agent-bridge/plugins
-   npm install --no-save @opc/agent-bridge-plugin-opc@0.1.0
+   npm install --no-save /path/to/opc-monorepo/dist/opc-agent-bridge-plugin-opc-*.tgz
    ```
 2. 在 `~/.agent-bridge/config.toml` 显式配置：
    ```toml
    [plugins.opc]
    enabled = true
    package = "@opc/agent-bridge-plugin-opc"
-   version = "0.1.0"
    protocol_version = 1
 
    [plugins.opc.options]
@@ -26,6 +25,8 @@
    pack_dir = "~/.agent-bridge/packs/opc-capabilities"
    allow_apply_forget = false
    ```
+
+   `version` 是可选项；如果填写，必须与本地 tarball 内 `package.json` 的版本完全一致，否则插件会被跳过。
 3. 运行批准命令并阅读警告：
    ```bash
    agent-bridge plugins approve opc --yes

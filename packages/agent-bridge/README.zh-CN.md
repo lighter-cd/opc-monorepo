@@ -403,7 +403,6 @@ bridge 不持有超出启动它的系统用户的任何权限，**不开放任�
 [plugins.opc]
 enabled = true
 package = "@opc/agent-bridge-plugin-opc"
-version = "0.1.0"
 protocol_version = 1
 
 [plugins.opc.options]

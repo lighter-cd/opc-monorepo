@@ -143,7 +143,6 @@ function writeBridgeConfig(deviceId, deviceToken) {
       '[plugins.opc]',
       'enabled = true',
       'package = "@opc/agent-bridge-plugin-opc"',
-      'version = "0.1.0"',
       'protocol_version = 1',
       `plugin_dir = ${JSON.stringify(pluginRoot)}`,
       '',

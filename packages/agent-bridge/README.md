@@ -453,7 +453,6 @@ methods, params, results, errors and documentation. The bridge loads only explic
 [plugins.opc]
 enabled = true
 package = "@opc/agent-bridge-plugin-opc"
-version = "0.1.0"
 protocol_version = 1
 
 [plugins.opc.options]

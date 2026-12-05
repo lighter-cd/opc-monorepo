@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "build": "turbo run build",
-    "build:bump": "turbo run build:bump",
+    "build:bump": "turbo run build:bump --concurrency=1",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "dev": "turbo run dev",
