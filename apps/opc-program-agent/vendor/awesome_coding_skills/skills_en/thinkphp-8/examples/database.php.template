@@ -1,0 +1,22 @@
+<?php
+/**
+ * ThinkPHP 8 Database Configuration
+ *
+ * Must read credentials from environment variables (.env),
+ * with sensible defaults matching the lnmp-docker service names.
+ */
+return [
+    'default'     => 'mysql',
+    'connections' => [
+        'mysql' => [
+            'type'     => 'mysql',
+            'hostname' => env('DB_HOST', 'mysql'),
+            'database' => env('DB_DATABASE', 'app'),
+            'username' => env('DB_USERNAME', 'app'),
+            'password' => env('DB_PASSWORD', 'secret'),
+            'hostport' => env('DB_PORT', '3306'),
+            'charset'  => 'utf8mb4',
+            'prefix'   => '',
+        ],
+    ],
+];

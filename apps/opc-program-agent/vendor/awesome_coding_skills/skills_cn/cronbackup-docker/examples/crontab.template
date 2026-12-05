@@ -1,0 +1,3 @@
+# Database backup — runs nightly at 02:00
+0 2 * * * /bin/bash /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
+

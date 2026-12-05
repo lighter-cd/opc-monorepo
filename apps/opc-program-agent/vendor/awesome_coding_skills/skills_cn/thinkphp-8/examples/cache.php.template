@@ -1,0 +1,33 @@
+<?php
+/**
+ * ThinkPHP 8 Cache Configuration
+ *
+ * Controls data caching (query cache, page cache, API cache).
+ * Default driver is 'file' — stores cache files in runtime/cache/.
+ * Use absolute path for Docker compatibility.
+ */
+return [
+    'default' => 'file',
+    'stores'  => [
+        'file' => [
+            'type'       => 'File',
+            'path'       => '/var/www/html/runtime/cache/',
+            'prefix'     => '',
+            'expire'     => 0,
+            'tag_prefix' => 'tag:',
+            'serialize'  => [],
+        ],
+        // Add Redis store here if needed in the future
+        // 'redis' => [
+        //     'type'       => 'redis',
+        //     'host'       => env('REDIS_HOST', 'redis'),
+        //     'port'       => env('REDIS_PORT', 6379),
+        //     'password'   => env('REDIS_PASSWORD', ''),
+        //     'select'     => 0,
+        //     'timeout'    => 0,
+        //     'expire'     => 0,
+        //     'persistent' => false,
+        //     'prefix'     => '',
+        // ],
+    ],
+];

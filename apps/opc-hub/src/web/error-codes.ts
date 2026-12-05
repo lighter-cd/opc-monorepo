@@ -1,0 +1,48 @@
+/** 28 个受控错误码 + 平台侧错误：给人看的可行动提示。 */
+export const ERROR_HINTS: Record<string, string> = {
+  protocol_incompatible: '协议版本不一致：bridge 与本平台的 protocolVersion 不同。',
+  tool_not_installed: '设备上没有请求的 Agent，请先在设备上安装。',
+  tool_no_credentials: 'Agent 已安装但缺少凭据，请先在设备上登录。',
+  tool_broken: 'Agent 已安装但无法运行，请检查设备上的安装与权限。',
+  cwd_missing: '工作目录不存在，请检查 cwd。',
+  cwd_not_allowed: '工作目录不在 bridge 的 allowed_cwd 白名单内。',
+  device_busy: '设备并发已满，任务被拒绝或排队。',
+  timeout: '任务超过 timeoutMs 被终止。',
+  cancelled: '任务已被取消。',
+  agent_error: 'Agent 自身执行失败。',
+  internal: 'bridge 内部错误。',
+  unauthorized: '缺少凭据。',
+  invalid_token: '令牌无效，请重新授权。',
+  token_expired: '令牌过期或已吊销。',
+  insufficient_scope: '令牌 scope 不足。',
+  tenant_not_supported: '平台暂不支持租户隔离。',
+  permission_mode_unsupported: '该工具/模式不支持 full 权限。',
+  permission_policy_denied: '本机权限策略拒绝了该权限组合。',
+  interaction_delivery_unknown: '交互结果无法确认，交互已永久失败。',
+  interaction_invalid_response: '交互响应校验失败，可用新的 responseId 重试。',
+  interaction_response_conflict: '同一交互收到了冲突的响应。',
+  interaction_timeout: '交互等待超时。',
+  interaction_denied: 'full 模式下的残余权限请求被拒绝（fail closed）。',
+  agent_protocol_error: 'Agent 在交互未决时结束了回合。',
+  idempotency_conflict: '同一幂等键携带了不同的请求。',
+  session_deleted: '会话已随保留策略删除且不可复用。',
+  session_history_pruned: '请求的历史游标已被裁剪，无法取回完整内容。',
+  task_not_found: '任务不存在或不属于该设备。',
+  artifact_not_found: '附件不存在或已淘汰。',
+  session_not_continuable: '该 Agent 不支持续接会话，不能开 conversation。',
+  device_offline: '设备当前不在线。',
+  capability_missing: 'bridge 未声明所需能力，已按能力降级拒绝该操作。',
+  invalid_device_id: '设备 ID 格式非法。',
+  invalid_request: '请求参数不合法。',
+  invalid_grant: '授权码/PKCE 校验失败。',
+  authorization_pending: '用户尚未在浏览器确认。',
+  expired_token: '授权码/设备码已过期。',
+  not_found: '资源不存在。',
+  conflict: '状态冲突。',
+  internal_error: '平台内部错误。',
+};
+
+export function errorHint(code: string | null | undefined): string | null {
+  if (!code) return null;
+  return ERROR_HINTS[code] ?? `未映射的错误码：${code}`;
+}

@@ -1,0 +1,67 @@
+# OPC Monorepo
+
+OPC 全栈 Node.js 单仓库，使用 npm workspaces + Turborepo 统一管理。
+
+- Node.js >= 24（当前环境 `v26.13.1`）
+- 包管理器：npm（根目录单一 `package-lock.json`）
+- 任务编排：Turborepo
+- 前端/服务端均为 TypeScript + ESM
+
+## 目录
+
+| 路径 | 包名 | 作用 |
+| --- | --- | --- |
+| `packages/agent-bridge` | `agent-bridge-service` | Agent Bridge 设备侧 CLI/WebSocket 服务，保留 shaylanwu 上游来源 |
+| `packages/agent-bridge/site` | `agent-bridge-site` | Agent Bridge 文档站（Astro/Starlight） |
+| `apps/opc-hub` | `opc-hub` | 平台侧：设备绑定、任务下发、WebSocket 网关与浏览器看板 |
+| `apps/opc-program-agent` | `opc_agent` | OPC 编程 Agent（Claude Agent SDK / OpenAI 等） |
+| `packages/opc-capabilities` | `@opc/capabilities` | 设备能力层：项目扫描 CLI、MCP server、skills |
+| `packages/opc-maintenance` | `@opc/maintenance` | 设备维护执行器：能力包生命周期、助手配置、项目记录删除 |
+| `packages/opc-maintenance/packages/agent-bridge-plugin-opc` | `@opc/agent-bridge-plugin-opc` | agent-bridge 的 OPC 维护插件 |
+
+## 常用命令
+
+```bash
+npm install            # 根目录安装全部 workspace 依赖
+npm run typecheck      # turbo run typecheck
+npm run build          # turbo run build（含文档站）
+npm test               # turbo run test
+npm run dev            # turbo run dev（长驻任务）
+
+# 只操作某个包
+npx turbo run build --filter=opc-hub
+npx turbo run test --filter=agent-bridge-service
+npm run dev -w opc-hub
+```
+
+## 本地运行
+
+```bash
+# 平台看板（默认 127.0.0.1:8788）
+npm run dev -w opc-hub
+
+# Agent Bridge
+npm run dev -w agent-bridge-service
+```
+
+`opc-hub` 的数据目录仍是 `apps/opc-hub/data`（已从旧目录迁移，未纳入 Git）。
+
+## 上游同步
+
+agent-bridge 的完整历史没有导入本仓库（按快照策略），但已保留：
+
+- 上游远端配置：`upstream = https://github.com/shaylanwu/agent-bridge.git`
+- 本地裸镜像：`.git/upstream/agent-bridge.git`
+- 快照基线：`8dbd21c17f1e5b599fb2ca3081877019989528c5`
+
+后续同步方法见 [docs/upstream-sync.md](docs/upstream-sync.md)。
+
+## 迁移说明
+
+迁移细节、路径改写和已知注意事项见 [docs/migration-notes.md](docs/migration-notes.md)。
+
+## 注意
+
+- `packages/agent-bridge/.github/` 下的 CI workflow 在 monorepo 中不会自动生效；根级 CI 需要另行添加 `.github/workflows/`。
+- 提交规范（commitlint）与 husky 钩子已提升到仓库根目录。
+- `packages/opc-program-agent/vendor/awesome_coding_skills` 已从 Git submodule 转为普通目录（固定到 `a814f868f9aac09cef3bb4f90a6409bf1e4f9d70`），以保持单一 `.git` 目录。

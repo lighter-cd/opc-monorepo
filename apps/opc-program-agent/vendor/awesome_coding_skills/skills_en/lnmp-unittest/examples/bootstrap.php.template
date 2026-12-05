@@ -1,0 +1,12 @@
+<?php
+// Example bootstrap for a PHP framework — adjust to your project
+require __DIR__ . '/../vendor/autoload.php';
+
+// ThinkPHP 8 example:
+// $app = new think\App();
+// include_once $app->getThinkPath() . 'helper.php';
+// $app->loadConfig();
+
+// Laravel example:
+// $app = require __DIR__.'/../bootstrap/app.php';
+// $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();

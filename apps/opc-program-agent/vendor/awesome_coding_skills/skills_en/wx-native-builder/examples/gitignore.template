@@ -1,0 +1,27 @@
+# Ignore codebuddy AI helper folder
+.cloudbase/
+
+# Ignore node_modules and miniprogram_npm folders
+node_modules/
+miniprogram/miniprogram_npm/
+
+# Ignore WeChat DevTools auto-generated config
+project.private.config.json
+
+# Ignore test coverage output
+coverage/
+
+# Ignore log files
+*.log
+
+# Ignore IDE config files
+.vscode/
+.idea/
+
+# Ignore build output
+dist/
+build/
+
+# Ignore temporary files
+.DS_Store
+Thumbs.db

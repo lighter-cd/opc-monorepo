@@ -1,0 +1,34 @@
+{
+  "name": "@opc/agent-bridge-plugin-opc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OPC device maintenance plugin for agent-bridge",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "opc-agent-bridge-plugin": "dist/plugin.js"
+  },
+  "agentBridge": {
+    "id": "opc",
+    "protocolVersion": 1,
+    "entry": "dist/plugin.js",
+    "minBridgeVersion": "1.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "package": "npm run build && node scripts/package-plugin.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

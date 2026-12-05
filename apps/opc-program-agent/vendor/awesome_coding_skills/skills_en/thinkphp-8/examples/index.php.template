@@ -1,0 +1,10 @@
+<?php
+/**
+ * ThinkPHP 8 Web Entry Point — MUST be minimal.
+ * Do NOT add any logic before the framework initializes.
+ */
+namespace think;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+(new App())->http->run()->send();

@@ -1,0 +1,10 @@
+node_modules/
+.env
+*.log
+dist/
+
+# opc-agent 生成的流水线状态与 RAG 索引（.ai/skills/ 保留，需提交）
+.ai/pipelines/
+.ai/rag/
+.ai/project.json
+.ai/project_context.md

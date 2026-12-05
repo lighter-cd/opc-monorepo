@@ -1,0 +1,12 @@
+# CHANGELOG
+- 2026-07-01 v4: Constrained the Docker target the unit phase starts. `run_tests.sh.template` now uses `docker compose --profile test build test` + `--profile test run --rm test`, launching ONLY the isolated `test` service — the app stack (nginx/php/mysql) is never brought up for mocked unit tests. Added a Core Rules item, a Notes pitfall, and updated the Step 5 verification commands.
+- 2026-07-01 v3: Introduced the **backend root** convention. `unit_tests/` and `run_tests.sh` now live in the directory that holds `composer.json`/`docker-compose.yml` — the repository root for a single-stack project, or the `backend/` directory for a full-stack monorepo (backend separated from `frontend/`/`mobile/`). Updated Step 1 and the project-structure diagram accordingly.
+- 2026-06-28 v2: Restructured to SOP format with content separation
+  - SKILL.md refactored as SOP skeleton, reduced from 264 to 147 lines
+  - Extracted full PHPUnit config example to `examples/phpunit.xml.template`
+  - Extracted full bootstrap example to `examples/bootstrap.php.template`
+  - Added `examples/AuthServiceTest.php.template` — complete mock test class example
+  - Added `references/unit-test-conventions.md` — mock rules, PSR-4 naming, Data Providers, assertion best practices
+  - Added `references/execution-guide.md` — Docker/non-Docker execution, mode selection, common issues
+  - Aligned with lnmp-docker's SOP + references + templates three-way structure
+- 2026-06-27 v1: extracted from lnmp-test v9 as standalone PHP unit testing skill. Covers PHPUnit config, bootstrap, mock conventions, Docker test service integration, production/dev mode selection.

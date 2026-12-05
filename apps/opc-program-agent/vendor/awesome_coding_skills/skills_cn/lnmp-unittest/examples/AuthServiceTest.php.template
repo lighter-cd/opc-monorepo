@@ -1,0 +1,52 @@
+<?php
+// =============================================================================
+// AuthServiceTest.php — Example unit test for a service class
+//
+// Copy to unit_tests/ and adapt namespaces, class names, and assertions
+// to match your project structure.
+// =============================================================================
+namespace Tests\Service;
+
+use PHPUnit\Framework\TestCase;
+
+class AuthServiceTest extends TestCase
+{
+    public function testLoginWithValidCredentialsReturnsToken(): void
+    {
+        $userRepo = $this->createMock(\UserRepositoryInterface::class);
+        $userRepo->method('findByUsername')
+            ->with('admin')
+            ->willReturn(new \User(['password' => password_hash('secret', PASSWORD_BCRYPT)]));
+
+        $service = new \AuthService($userRepo);
+        $token = $service->login('admin', 'secret');
+
+        $this->assertNotEmpty($token);
+    }
+
+    public function testLoginWithInvalidCredentialsThrowsException(): void
+    {
+        $userRepo = $this->createMock(\UserRepositoryInterface::class);
+        $userRepo->method('findByUsername')->willReturn(null);
+
+        $service = new \AuthService($userRepo);
+
+        $this->expectException(\AuthenticationException::class);
+        $service->login('unknown', 'password');
+    }
+
+    public function testLoginWithLockedAccountThrowsException(): void
+    {
+        $userRepo = $this->createMock(\UserRepositoryInterface::class);
+        $userRepo->method('findByUsername')
+            ->willReturn(new \User([
+                'password' => password_hash('secret', PASSWORD_BCRYPT),
+                'status' => 'locked',
+            ]));
+
+        $service = new \AuthService($userRepo);
+
+        $this->expectException(\AccountLockedException::class);
+        $service->login('admin', 'secret');
+    }
+}

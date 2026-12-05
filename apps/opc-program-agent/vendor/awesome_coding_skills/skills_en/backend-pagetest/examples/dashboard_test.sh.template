@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# =============================================================================
+# {{page_name}}_test.sh — Page integration tests for {{page_description}}
+#
+# Verifies that the {{page_name}} and related pages:
+#   - Return HTTP 200 with text/html content type
+#   - Contain expected HTML elements (titles, tables, cards, buttons)
+#   - Have no broken internal links (assert_all_links on every page)
+#   - Reject unauthenticated access appropriately
+#   - Depend on API endpoints that return valid data
+#
+# Template for server-rendered apps (ThinkPHP, Laravel, Django, Rails, etc.).
+# Adapt routes, selectors, and assertions to your project.
+# =============================================================================
+source "$(dirname "$0")/helpers.sh"
+
+BASE_URL="${BASE_URL:-http://localhost:${NGINX_PORT:-8080}}"
+
+echo ""
+echo "============================================"
+echo " Page Integration Tests — {{page_description}}"
+echo "============================================"
+echo ""
+
+# ==========================================================================
+# Test 1: Unauthenticated access should not render the page
+# ==========================================================================
+echo "--- Test 1: Unauthenticated {{page_name}} access ---"
+do_page_curl GET "${BASE_URL}/{{page_route}}"
+# Depending on app design, this may return a redirect, 401, or a login page.
+# Verify the page content is NOT exposed without auth.
+assert_html_not_contains "{{page_content_wrapper}}" "Page body not exposed without auth"
+
+# ==========================================================================
+# Test 2: Login as {{user_role}}
+# ==========================================================================
+echo ""
+echo "--- Test 2: Login as {{user_role}} ---"
+login_as "{{username}}" "{{password}}"
+
+# ==========================================================================
+# Test 3: {{page_name}} page loads with expected elements
+# ==========================================================================
+echo ""
+echo "--- Test 3: {{page_name}} page loads correctly ---"
+do_page_curl GET "${BASE_URL}/{{page_route}}"
+assert_status "200" "{{page_name}} returns HTTP 200"
+assert_content_type_html "{{page_name}} Content-Type is text/html"
+assert_html_contains "<title>" "{{page_name}} has a title tag"
+assert_html_contains "{{page_content_wrapper}}" "{{page_name}} has page content wrapper"
+
+# Validate every internal link on the page.
+# This catches broken sidebar links, nav links, card actions, footer links, etc.
+echo ""
+echo "--- Test 3b: {{page_name}} link validation ---"
+assert_all_links "$RESPONSE_BODY" "/{{page_route}}"
+
+# ==========================================================================
+# Test 4: {{page_name}} API endpoints return valid JSON
+# ==========================================================================
+echo ""
+echo "--- Test 4: {{page_name}} API endpoints ---"
+do_page_curl GET "${BASE_URL}/{{api_endpoint}}"
+assert_status "200" "{{page_name}} API returns 200"
+assert_body_contains "\"code\":0" "{{page_name}} API returns code 0"
+
+# ==========================================================================
+# {{additional_tests}}
+# ==========================================================================
+
+# ==========================================================================
+# Test N: Non-existent page returns 404
+# ==========================================================================
+echo ""
+echo "--- Test N: Non-existent page returns 404 ---"
+do_page_curl GET "${BASE_URL}/{{page_route}}/nonexistent-page-xyz"
+assert_status "404" "Non-existent {{page_name}} page returns 404"
+
+print_summary

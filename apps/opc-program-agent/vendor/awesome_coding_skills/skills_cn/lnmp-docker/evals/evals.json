@@ -1,0 +1,107 @@
+{
+  "skill_name": "lnmp-docker",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "创建一个新的 PHP 项目叫 my-blog，使用 php8.2 + mysql8.0 + nginx1.25，用 Docker 跑起来。项目端口别和其他冲突，要能在本地开发调试。请生成所有需要的 Docker 配置文件和目录结构。",
+      "expected_output": "生成完整的 LNMP Docker 环境：docker-compose.yml、docker-compose.dev.yml、.env、.dockerignore、docker/php/Dockerfile、docker/nginx/Dockerfile、docker/nginx/default.conf、docker/php/crontab、docker/mysql/init.sql。PHP 源码 COPY 进镜像而不是挂载，runtime 和 storage 用 volume 挂载。MySQL 使用 caching_sha2_password 默认认证，创建专门的 healthcheck 用户。Nginx 正确配置 SCRIPT_FILENAME 和 fastcgi_pass。",
+      "files": [],
+      "expectations": [
+        "docker-compose.yml 是有效的 YAML 格式（键值缩进正确、无 Tab 字符、引号匹配）",
+        "docker-compose.yml 包含 php、nginx、mysql 三个 service，且 service 名称分别为 php、nginx、mysql",
+        "mysql service 包含完整的 healthcheck 定义（test、interval、timeout、retries 字段）",
+        ".env 文件中定义了 PROJECT_NAME=my-blog 以及 NGINX_PORT、MYSQL_PORT 变量",
+        "docker/php/Dockerfile 使用命名的 4 阶段构建（FROM … AS builder / AS production / AS test / AS dev）",
+        "docker/php/Dockerfile 安装 pdo_mysql、zip、intl、mbstring、opcache、bcmath 这 7 个核心扩展",
+        "docker/php/Dockerfile 在 builder 阶段清理了 -dev 包（apk del 或 apt-get purge 方式）",
+        "docker/php/crontab 文件存在，且文件末尾有换行符（即使内容为空）",
+        "docker/php/Dockerfile 使用 COPY docker/php/crontab /etc/cron.d/ 将 crontab 打包进镜像，并通过 RUN chmod 0644 设置权限（Debian cron 要求）",
+        "生产阶段启动了 cron 守护进程（在 Dockerfile 或 entrypoint 中有 cron 或 crond 命令）",
+        "docker-compose.yml 仅挂载 php_runtime 和 php_storage 两个 volume；src/ 目录代码通过 COPY 嵌入镜像中（未被挂载）",
+        "docker/php/Dockerfile 使用的镜像是 php:8.2-fpm（基于 Debian），没有使用 php:8.2-fpm-slim 或 php:8.2-fpm-alpine",
+        "docker/nginx/default.conf 显式设置了 fastcgi_param SCRIPT_FILENAME（不是仅靠 include fastcgi_params 隐式包含）",
+        "nginx default.conf 使用 ^~ 前缀拦截了对 /runtime/、/vendor/、/config/、/app/ 的访问，并通过 deny all 阻止了 .env 和 composer.json 等敏感文件",
+        "docker/mysql/init.sql 创建了 2 个用户——应用用户（caching_sha2_password）和 healthcheck 用户（显式 WITH mysql_native_password）",
+        "docker/mysql/init.sql 通过 docker-compose 的 volumes 挂载到 /docker-entrypoint-initdb.d/ 路径下（确保仅首次启动执行）",
+        ".dockerignore 排除了 src/runtime/、src/storage/、.git/ 三个目录",
+        ".gitignore 管理使用 grep -qxF 模式安全追加，未覆盖已有内容",
+        "输出包含 docker compose build 和 docker compose up -d 的完整启动命令"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我有一个现有的 ThinkPHP 项目在 evals/files/tp-shop/src/ 目录下，代码用 composer 管理。帮我把这个项目容器化，用 nginx+php-fpm+mysql 一套，项目名叫 tp-shop。",
+      "expected_output": "为现有项目生成 Docker 配置。读取 src/composer.json 确认项目类型。不重复挂载 src/ 为 volume——而是 COPY 进镜像。生成 docker-compose.yml、.env、.dockerignore、docker/php/Dockerfile、docker/nginx/Dockerfile、docker/nginx/default.conf。",
+      "files": ["evals/files/tp-shop/src/composer.json", "evals/files/tp-shop/src/index.php"],
+      "expectations": [
+        "在生成配置前，先读取了 evals/files/tp-shop/src/composer.json 以确认项目名称和 PHP 版本要求",
+        "docker-compose.yml 的 PROJECT_NAME 或 COMPOSE_PROJECT_NAME 设置为 tp-shop",
+        "docker/php/Dockerfile 使用 COPY src/ 将代码复制到镜像中（不是通过 volume 挂载源码）",
+        "docker/php/Dockerfile 在 builder 阶段执行 composer install --no-dev，并将 vendor/ 复制到 production 阶段",
+        "docker/php/Dockerfile 清理了 builder 阶段的 -dev 依赖包",
+        "docker-compose.yml 中没有将 src/ 目录挂载为 volume",
+        ".env 文件通过合并 examples/.env 模板生成（保留了模板中的变量结构，补充了 tp-shop 的端口值）",
+        ".dockerignore 排除规则来源于 references/dockerignore-rules.md，非臆造",
+        ".dockerignore 排除了 src/runtime/、src/storage/ 目录",
+        ".gitignore 追加使用了 grep -qxF 前置检查，未覆盖已有内容",
+        "输出按 SOP 第 7 步格式——列出了所有创建/修改的文件、.env 配置、以及 docker compose up -d 启动命令"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我需要在本地用 IDE（VS Code）断点调试我的 LNMP Docker 项目中的 PHP 代码。PHP 版本已经在 .env 中设为 8.1。请帮我生成开发环境所需的所有文件：docker-compose.dev.yml 覆盖文件、xdebug.ini 配置、以及带有 MySQL 健康检查等待和 cron 启动功能的 docker/php/entrypoint.sh。",
+      "expected_output": "读取 examples/docker-compose.dev.yml 模板和 examples/xdebug.ini 模板。生成 docker-compose.dev.yml（仅开发阶段挂载 src/ 为 volume 实现实时重载、使用 Dockerfile 的 dev 阶段、映射 Xdebug 端口 9003）。生成 xdebug.ini（xdebug.mode=debug、xdebug.start_with_request=trigger、xdebug.client_port=9003、xdebug.idekey=PHPSTORM 或 VSCODE）。生成 entrypoint.sh（带超时机制的 MySQL 健康检查等待循环、chown www-data 到 runtime/ 和 storage/、启动 cron 守护进程、exec php-fpm 确保信号转发）。",
+      "files": [],
+      "expectations": [
+        "docker-compose.dev.yml 通过额外 volumes 挂载了 ./src/:/var/www/html（仅开发阶段启用，实现实时重载）",
+        "docker-compose.dev.yml 指定了 target: dev 使用 PHP Dockerfile 的第 4 阶段（dev 阶段）",
+        "docker-compose.dev.yml 映射了 Xdebug 端口（ports: - '9003:9003' 或类似）",
+        "xdebug.ini 中 xdebug.mode 设置为 debug 或 develop,debug（不是 trace、profile 或覆盖所有模式）",
+        "xdebug.ini 中 xdebug.start_with_request=trigger（按需触发，非 always——避免非调试场景下的性能损耗）",
+        "xdebug.ini 中 xdebug.client_port=9003（Xdebug 3 默认端口，与 IDE 配置一致）",
+        "xdebug.ini 中设置了 xdebug.idekey 或 xdebug.discover_client_host（使得容器能回调 IDE）",
+        "entrypoint.sh 包含 MySQL 健康检查等待循环（while 循环中使用 mysqladmin ping），且有超时/计数器限制防止无限等待",
+        "entrypoint.sh 对 runtime/ 和 storage/ 目录执行了 mkdir -p 和 chown www-data 操作",
+        "entrypoint.sh 启动了 cron 守护进程（crond 或 cron），然后再执行 exec php-fpm",
+        "entrypoint.sh 最后使用 exec php-fpm（而非直接运行 php-fpm，确保 PID 1 接收 Docker 信号）",
+        "输出说明了 IDE（VS Code 或 PhpStorm）如何配置 Xdebug 连接到 Docker 容器（pathMappings 或 serverName）"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我的 MySQL 8 容器健康检查一直失败，而且我用老版本的 Navicat 连不上数据库，报 caching_sha2_password 错误。帮我生成正确的 docker-compose mysql service 配置和 init.sql。",
+      "expected_output": "MySQL 8 service 块配置了正确的健康检查（使用 mysql_native_password 的专用 healthcheck 用户）。init.sql 创建了应用用户和 healthcheck 用户——healthcheck 用户使用了 mysql_native_password 以兼容旧客户端，而应用用户保留 caching_sha2_password。init.sql 挂载到 /docker-entrypoint-initdb.d/ 以便仅在首次启动时运行。",
+      "files": [],
+      "expectations": [
+        "docker-compose mysql service 包含完整的 healthcheck 定义（test 命令使用 mysqladmin ping，并有 interval/ timeout/ retries/ start_period）",
+        "healthcheck 命令通过 healthcheck 用户认证（-u healthcheck -p$HEALTHCHECK_PASSWORD 或类似方式），而非 root 用户",
+        "init.sql 显式创建了 healthcheck 用户，并使用 WITH mysql_native_password 认证插件",
+        "init.sql 创建了应用用户（可以保留默认的 caching_sha2_password，无需显式指定认证插件）",
+        "init.sql 中创建的用户总数恰好为 2 个——应用用户 1 个 + healthcheck 用户 1 个",
+        "init.sql 中有中文或英文注释说明 healthcheck 用户使用 mysql_native_password 的原因（兼容旧客户端/Navicat）",
+        "没有全局修改 MySQL 的 default_authentication_plugin 为 mysql_native_password",
+        "init.sql 通过 docker-compose 的 volumes 挂载到 /docker-entrypoint-initdb.d/ 路径下",
+        "docker-compose mysql service 映射了 MYSQL_PORT 到宿主机端口（使用 ${MYSQL_PORT} 变量）",
+        "输出说明了健康检查用户策略——使用 mysql_native_password 仅限 healthcheck 用户，主用户保持 caching_sha2_password"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "我的项目根目录已经有一个 .env 文件（内容见 evals/files/env-test/.env），里面设置了 APP_KEY=prod_secret_key_abc123、PHP_VERSION=7.4、MYSQL_PORT=3307、CUSTOM_VAR=dont_touch_me 四个变量。注意其中 PHP_VERSION 和 MYSQL_PORT 与 examples/.env 模板的默认值不同——模板默认 PHP_VERSION=8.2、MYSQL_PORT=3306。请按照 examples/.env 模板帮我补全所有缺失的环境变量，同时必须保留我已经设置的变量及其值不被修改——即使模板有不同的默认值，也必须以我已有文件中的值为准。另外确保 .env 不会被提交到 git。",
+      "expected_output": "先 Read examples/.env 模板获取完整的变量结构。然后读取现有的 evals/files/env-test/.env 文件。合并策略：保留已存在的 4 个变量及其值不变（包括与模板冲突的 PHP_VERSION=7.4 和 MYSQL_PORT=3307——已有值优先，不覆盖）；从模板中追加所有缺失的变量（PROJECT_NAME、MYSQL_VERSION、NGINX_VERSION、HEALTHCHECK_USER、HEALTHCHECK_PASSWORD、MYSQL_ROOT_PASSWORD、MYSQL_DATABASE、MYSQL_USER、MYSQL_PASSWORD、APP_KEY 已存在跳过、MYSQL_PORT 已存在跳过、PHP_VERSION 已存在跳过）。最终 .env 应包含原有 4 个变量 + 模板中独有变量。明确说明 .env 不可提交到 Git 的规则（除非存在 .env.committable）。",
+      "files": ["evals/files/env-test/.env"],
+      "expectations": [
+        "在操作前先读取了 examples/.env 模板和 evals/files/env-test/.env 现有文件",
+        "保留了已有的 APP_KEY=prod_secret_key_abc123（未被模板中的 change_me_in_production 覆盖）",
+        "保留了已有的 PHP_VERSION=7.4（未被模板中的 8.2 覆盖——已有值优先，即使模板版本更新）",
+        "保留了已有的 MYSQL_PORT=3307（未被模板中的 3306 覆盖——已有自定义端口优先）",
+        "保留了已有的 CUSTOM_VAR=dont_touch_me（不在模板中，未被删除或修改）",
+        "合并策略明确说明了优先级规则：已有变量优先于模板默认值，绝不覆盖已有配置",
+        "新增了 PROJECT_NAME、MYSQL_VERSION、NGINX_VERSION 三个独有版本变量",
+        "新增了 HEALTHCHECK_USER、HEALTHCHECK_PASSWORD 两个健康检查变量",
+        "新增了 MYSQL_ROOT_PASSWORD、MYSQL_DATABASE、MYSQL_USER、MYSQL_PASSWORD 四个数据库变量",
+        ".env 被添加到 .gitignore 中（或明确说明了规则：除非存在 .env.committable，否则绝不能提交 .env）"
+      ]
+    }
+  ]
+}

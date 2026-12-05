@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "pack": {
+    "id": "opc-capabilities",
+    "version": "0.2.0",
+    "ref": "dev",
+    "commit": "dev",
+    "minNode": "24"
+  },
+  "capabilities": [
+    {
+      "id": "project-scan",
+      "kind": "cli",
+      "version": "0.2.0",
+      "entry": "dist/cli/project-scan.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "9882ca083a4469bd22b9122624f5331f82645544a913d4faa683ab42e720bd82"
+    },
+    {
+      "id": "opc-projects",
+      "kind": "mcp",
+      "version": "0.2.0",
+      "entry": "dist/mcp/server.js",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "tools": [
+        "scan_projects",
+        "capability_status"
+      ],
+      "sha256": "3390c731915a8860c9a457c621b7ab2b603c580e8405e89e2b153e00810ae0bb"
+    },
+    {
+      "id": "project-discovery",
+      "kind": "skill",
+      "version": "0.2.0",
+      "path": "skills/project-discovery",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "d20c68028efbef695e8c088c20069455d65a8cdf94a04b65a18f8182ff0293f2"
+    }
+  ]
+}

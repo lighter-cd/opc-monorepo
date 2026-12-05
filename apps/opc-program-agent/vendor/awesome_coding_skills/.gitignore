@@ -1,0 +1,11 @@
+# Local environment overrides
+.env.local
+.env.*.local
+.env
+
+# Skill-creator temporary directories
+*-workspace/
+.skill-test-stash/
+
+# Ephemeral command files created by run_eval during trigger tests
+.claude/commands/*-skill-*.md

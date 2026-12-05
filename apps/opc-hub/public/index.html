@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>OPC Hub · Agent Bridge 平台</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href="#/">
+          <span class="brand-mark"><span class="brand-dot"></span><span class="brand-ring"></span></span>
+          <span class="brand-text">
+            <strong>OPC Hub</strong>
+            <small>Agent Bridge 平台侧</small>
+          </span>
+        </a>
+        <nav class="top-nav">
+          <a href="#/" data-nav="overview">总览</a>
+          <a href="#/projects" data-nav="projects">项目</a>
+        </nav>
+        <div id="top-stats" class="top-stats"></div>
+        <div class="top-actions">
+          <span id="sse-status" class="sse-status" data-state="connecting">
+            <span class="sse-dot"></span><span class="sse-label">连接中</span>
+          </span>
+          <button id="refresh-button" class="btn ghost" type="button" title="重新加载数据">刷新</button>
+        </div>
+      </header>
+
+      <div id="auth-banner" class="auth-banner" hidden>
+        <div>
+          <strong>需要管理令牌</strong>
+          <span id="auth-hint">服务端设置了 ADMIN_TOKEN，请输入令牌后继续。</span>
+        </div>
+        <form id="auth-form">
+          <input id="auth-token" type="password" placeholder="ADMIN_TOKEN" autocomplete="current-password" />
+          <button class="btn primary" type="submit">登录</button>
+        </form>
+      </div>
+
+      <main class="shell">
+        <aside class="sidebar">
+          <div class="side-head">
+            <span>已接入设备</span>
+            <span id="device-count" class="pill">0</span>
+          </div>
+          <nav id="device-list" class="device-list" aria-label="设备列表"></nav>
+          <div class="side-foot">
+            <span>协议 1.0</span>
+            <a href="https://github.com/shaylanwu/agent-bridge" target="_blank" rel="noreferrer">agent-bridge ↗</a>
+          </div>
+        </aside>
+        <section id="content" class="content" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script type="module" src="/assets/main.js"></script>
+  </body>
+</html>

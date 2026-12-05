@@ -1,0 +1,164 @@
+# ============================================================================
+# LNMP Docker Compose Template
+# ============================================================================
+# Services: Nginx + PHP-FPM + MySQL
+# All image versions controlled via .env variables.
+# ============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # Nginx — reverse proxy, static file server
+  # --------------------------------------------------------------------------
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+      args:
+        NGINX_VERSION: ${NGINX_VERSION:-1.25}
+    image: ${PROJECT_NAME:-project}-nginx:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-app}-nginx
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    volumes:
+      - php_storage:/var/www/html/storage:ro
+    depends_on:
+      php:
+        condition: service_started
+    networks:
+      - lnmp
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # PHP-FPM — application server (multi-stage build)
+  # --------------------------------------------------------------------------
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: production
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.2}
+        APT_MIRROR: ${APT_MIRROR:-}
+        COMPOSER_MIRROR: ${COMPOSER_MIRROR:-}
+    image: ${PROJECT_NAME:-project}-php:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-app}-php
+    # Production: no source volume mounts — code is baked into the image.
+    # Development: uncomment the line below for live reload.
+    # - ./src:/var/www/html
+    volumes:
+      - php_runtime:/var/www/html/runtime
+      - php_storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${MYSQL_DATABASE:-app}
+      - DB_USERNAME=${MYSQL_USER:-app}
+      - DB_PASSWORD=${MYSQL_PASSWORD:-secret}
+      - HEALTHCHECK_USER=${HEALTHCHECK_USER:-healthcheck}
+      - HEALTHCHECK_PASSWORD=${HEALTHCHECK_PASSWORD:-healthcheck_pass}
+      - APP_KEY=${APP_KEY:-change_me_in_production}
+    networks:
+      - lnmp
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # MySQL — relational database
+  # --------------------------------------------------------------------------
+  mysql:
+    image: mysql:${MYSQL_VERSION:-8.0}
+    container_name: ${COMPOSE_PROJECT_NAME:-app}-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-secret}
+      HEALTHCHECK_USER: ${HEALTHCHECK_USER:-healthcheck}
+      HEALTHCHECK_PASSWORD: ${HEALTHCHECK_PASSWORD:-healthcheck_pass}      
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/conf.d/:/etc/mysql/conf.d/:ro
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - lnmp
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # Test — ephemeral container for PHPUnit unit tests (Dockerfile `target: test`).
+  # `profiles: [test]` keeps it OUT of the default `docker compose up -d` set, so
+  # the API/page phases start only the app stack (nginx/php/mysql). The unit phase
+  # reaches it explicitly via `docker compose --profile test run --rm test …`.
+  # --------------------------------------------------------------------------
+  test:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: test
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.2}
+        APT_MIRROR: ${APT_MIRROR:-}
+        COMPOSER_MIRROR: ${COMPOSER_MIRROR:-}
+    image: ${PROJECT_NAME:-project}-test:latest
+    container_name: ${PROJECT_NAME:-project}-test
+    profiles:
+      - test
+    restart: "no"
+    volumes:
+      - ./unit_tests:/var/www/html/unit_tests:ro
+
+  # --------------------------------------------------------------------------
+  # Browser Test — Playwright end-to-end browser tests (optional)
+  # --------------------------------------------------------------------------
+  # Requires the `playwright-e2e` skill. Uncomment to enable browser tests.
+  # Copy Dockerfile.playwright.template to docker/browser-test/Dockerfile.playwright.
+  # Build with: docker compose build browser-test
+  # Run with:   docker compose run --rm browser-test npx playwright test
+  #
+  # browser-test:
+  #   build:
+  #     context: .
+  #     dockerfile: docker/browser-test/Dockerfile.playwright
+  #     args:
+  #       APT_MIRROR: ${APT_MIRROR:-}
+  #       PLAYWRIGHT_CHROMIUM_CHANNEL: ${PLAYWRIGHT_CHROMIUM_CHANNEL:-stable}
+  #   image: ${PROJECT_NAME:-project}-browser-test:latest
+  #   profiles:
+  #     - browser-test
+  #   volumes:
+  #     - ./browser-tests:/app/browser-tests
+  #     - ./playwright.config.js:/app/playwright.config.js:ro
+  #   working_dir: /app
+  #   command: npx playwright test
+  #   environment:
+  #     - BASE_URL=http://nginx
+  #   depends_on:
+  #     nginx:
+  #       condition: service_started
+  #   networks:
+  #     - lnmp
+
+# ----------------------------------------------------------------------------
+# Volumes
+# ----------------------------------------------------------------------------
+volumes:
+  mysql_data:
+  php_runtime:
+  php_storage:
+
+# ----------------------------------------------------------------------------
+# Networks
+# ----------------------------------------------------------------------------
+networks:
+  lnmp:
+    driver: bridge
+

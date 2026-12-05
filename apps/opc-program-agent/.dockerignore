@@ -1,0 +1,7 @@
+node_modules
+.env
+.git
+*.log
+.ai
+1st.txt
+TODO

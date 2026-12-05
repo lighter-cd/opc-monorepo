@@ -1,0 +1,24 @@
+# 忽略 codebuddy AI 助手文件夹
+.cloudbase/
+
+# 忽略 node_modules 和 miniprogram_npm 文件夹
+node_modules/
+miniprogram/miniprogram_npm/
+
+# 忽略微信开发者工具生成的配置文件
+project.private.config.json
+
+# 忽略日志文件
+*.log
+
+# 忽略 IDE 配置文件
+.vscode/
+.idea/
+
+# 忽略编译输出
+dist/
+build/
+
+# 忽略临时文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+# ============================================================================
+# .dockerignore — exclude non-essential files from the Docker build context
+# ============================================================================
+# Place this file in the project root (next to docker-compose.yml).
+# It prevents runtime data, dev overrides, and non-essential files from
+# being sent to the Docker daemon, keeping builds fast and images clean.
+# ============================================================================
+
+# Runtime data — mounted as named volumes, never baked into the image
+src/runtime/
+src/storage/
+# Composer dependencies — installed at build time
+src/vendor/
+src/composer.lock
+# IDE and OS artifacts
+src/.vscode/
+src/.DS_Store
+src/Thumbs.db

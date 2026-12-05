@@ -1,0 +1,120 @@
+# ============================================================================
+# Nginx Configuration for LNMP Stack
+# ============================================================================
+# Features: PHP-FPM forwarding, ThinkPHP pathinfo routing, security headers,
+#           static file serving, sensitive path blocking, gzip compression.
+# ============================================================================
+
+server {
+    listen 80;
+    server_name localhost;
+    root /var/www/html/public;
+    index index.php index.html;
+
+    charset utf-8;
+    client_max_body_size 15M;
+
+    # ------------------------------------------------------------------
+    # Security Headers
+    # ------------------------------------------------------------------
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:;" always;
+
+    # ------------------------------------------------------------------
+    # Gzip Compression
+    # ------------------------------------------------------------------
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 4;
+    gzip_min_length 256;
+    gzip_types
+        text/plain
+        text/css
+        text/xml
+        text/javascript
+        application/json
+        application/javascript
+        application/xml
+        application/xml+rss
+        image/svg+xml;
+
+    # ------------------------------------------------------------------
+    # ThinkPHP Pathinfo Routing
+    # ------------------------------------------------------------------
+    location / {
+        try_files $uri $uri/ /index.php$is_args$args;
+    }
+
+    # ------------------------------------------------------------------
+    # PHP-FPM Forwarding
+    # ------------------------------------------------------------------
+    location ~ \.php$ {
+        fastcgi_pass php:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+        include fastcgi_params;
+        fastcgi_read_timeout 300;
+        fastcgi_buffers 16 16k;
+        fastcgi_buffer_size 32k;
+    }
+
+    # ------------------------------------------------------------------
+    # Static Asset Serving (direct from Nginx, bypasses PHP-FPM)
+    # ------------------------------------------------------------------
+    location /static/ {
+        alias /var/www/html/public/static/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
+    # ------------------------------------------------------------------
+    # Sensitive Path Blocking
+    # ------------------------------------------------------------------
+
+    # Block runtime directory (ThinkPHP logs, cache, sessions)
+    location ^~ /runtime/ {
+        deny all;
+        return 404;
+    }
+
+    # Block vendor directory (Composer dependencies)
+    location ^~ /vendor/ {
+        deny all;
+        return 404;
+    }
+
+    # Block config directory
+    location ^~ /config/ {
+        deny all;
+        return 404;
+    }
+
+    # Block app directory (application source code)
+    location ^~ /app/ {
+        deny all;
+        return 404;
+    }
+
+    # Block specific sensitive files
+    location ~ ^/(\.env|composer\.json|composer\.lock)$ {
+        deny all;
+        return 404;
+    }
+
+    # Block all dotfiles except .well-known (ACME/SSL challenges)
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+
+    # ------------------------------------------------------------------
+    # Logging
+    # ------------------------------------------------------------------
+    access_log /var/log/nginx/access.log;
+    error_log /var/log/nginx/error.log;
+}

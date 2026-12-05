@@ -1,0 +1,192 @@
+# ============================================================================
+# Multi-Stage PHP-FPM Dockerfile (Debian-based)
+# ============================================================================
+# Usage: Build with --build-arg PHP_VERSION=8.2 (or set in .env)
+# IMPORTANT: There is no official php:X.Y-fpm-slim image.
+#            The Debian variant is simply php:X.Y-fpm (no suffix).
+# ============================================================================
+
+ARG PHP_VERSION=8.2
+
+# ---------------------------------------------------------------------------
+# Stage 1: Builder — compile extensions and install Composer dependencies
+# ---------------------------------------------------------------------------
+FROM php:${PHP_VERSION}-fpm AS builder
+
+ARG APT_MIRROR
+ARG COMPOSER_MIRROR
+
+# Optional: replace Debian mirror for faster builds in restricted networks
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list; \
+    fi
+
+# Install build dependencies for the unified core extension set
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libzip-dev \
+        libicu-dev \
+        libonig-dev \
+    && docker-php-ext-install \
+        pdo \
+        pdo_mysql \
+        zip \
+        intl \
+        mbstring \
+        opcache \
+        bcmath \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------- Project-specific extensions (append after core set) ----------
+# Example: redis via PECL
+# RUN pecl install redis && docker-php-ext-enable redis
+# Example: gd with JPEG/PNG/FreeType
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#         libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+#     && docker-php-ext-configure gd --with-freetype --with-jpeg \
+#     && docker-php-ext-install gd \
+#     && rm -rf /var/lib/apt/lists/*
+# -------------------------------------------------------------------------
+
+# Install Composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+# Copy dependency manifests first for layer caching
+COPY src/composer.json src/composer.lock* ./
+
+RUN if [ -n "$COMPOSER_MIRROR" ]; then \
+        composer config -g repos.packagist composer "$COMPOSER_MIRROR"; \
+    fi && \
+    composer install --no-dev --optimize-autoloader --no-interaction --no-scripts 2>/dev/null || \
+    composer install --no-dev --no-interaction --no-scripts
+
+# ---------------------------------------------------------------------------
+# Stage 2: Production — minimal runtime image
+# ---------------------------------------------------------------------------
+FROM php:${PHP_VERSION}-fpm AS production
+
+ARG APT_MIRROR
+
+# Optional: replace Debian mirror in the final stage as well
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list; \
+    fi
+
+# Copy compiled extension binaries and their INI config from builder
+COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+
+# Install only runtime libraries (no -dev packages) and essential tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl \
+        zip \
+        unzip \
+        cron \
+        default-mysql-client \
+    && for lib in libzip libicu libonig; do \
+           pkg=$(apt-cache search "^${lib}[0-9]+[a-z0-9]*$" 2>/dev/null \
+               | grep -v -- "-dev\|-dbgsym\|-doc" \
+               | awk '{print $1}' | sort -V | tail -1); \
+           if [ -n "$pkg" ]; then apt-get install -y --no-install-recommends "$pkg"; fi; \
+       done \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /var/www/html
+
+# Copy Composer-installed vendor directory from builder
+COPY --from=builder /var/www/html/vendor/ ./vendor/
+COPY --from=builder /var/www/html/composer.lock ./
+
+# Copy application source (build-time embedding, not runtime mount)
+COPY src/ .
+
+# Create writable runtime directories
+RUN mkdir -p runtime storage \
+    && chmod -R 777 runtime storage
+
+# PHP configuration
+RUN { \
+        echo '[PHP]'; \
+        echo 'upload_max_filesize = 12M'; \
+        echo 'post_max_size = 15M'; \
+        echo 'max_execution_time = 300'; \
+        echo 'memory_limit = 256M'; \
+        echo 'session.gc_maxlifetime = 1200'; \
+        echo ''; \
+        echo '[opcache]'; \
+        echo 'opcache.enable = 1'; \
+        echo 'opcache.memory_consumption = 128'; \
+        echo 'opcache.interned_strings_buffer = 16'; \
+        echo 'opcache.max_accelerated_files = 10000'; \
+        echo 'opcache.validate_timestamps = 0'; \
+    } > /usr/local/etc/php/conf.d/app.ini
+
+# Copy crontab and install it
+COPY docker/php/crontab /etc/cron.d/app-cron
+RUN chmod 0644 /etc/cron.d/app-cron && crontab /etc/cron.d/app-cron
+
+# Copy entrypoint script
+COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+EXPOSE 9000
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]
+
+# Entrypoint script: see examples/entrypoint.sh
+
+# ---------------------------------------------------------------------------
+# Stage 3: Test — includes dev dependencies for running tests
+# ---------------------------------------------------------------------------
+FROM builder AS test
+
+WORKDIR /var/www/html
+
+COPY src/ .
+
+RUN composer install --prefer-dist --optimize-autoloader --no-interaction --no-scripts
+
+CMD ["bash"]
+
+# ---------------------------------------------------------------------------
+# Stage 4: Dev — local development with Xdebug
+# ---------------------------------------------------------------------------
+FROM builder AS dev
+
+ARG XDEBUG_VERSION=3.5.1
+
+# Install runtime tools needed by entrypoint (mysql client for healthcheck wait)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        default-mysql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Preserve pre-installed vendor from builder to avoid network install during startup
+COPY --from=builder /var/www/html/vendor /var/www/html/vendor-baked
+
+# Install Xdebug (offline archive if available, otherwise PECL)
+COPY docker/php/extensions/xdebug-${XDEBUG_VERSION}.tgz* /tmp/
+
+RUN if [ -f /tmp/xdebug-${XDEBUG_VERSION}.tgz ]; then \
+        echo "Installing Xdebug from local archive"; \
+        cd /tmp && tar xzf xdebug-${XDEBUG_VERSION}.tgz && \
+        cd xdebug-${XDEBUG_VERSION} && \
+        phpize && ./configure && make && make install && \
+        rm -rf /tmp/xdebug-${XDEBUG_VERSION} /tmp/xdebug-${XDEBUG_VERSION}.tgz; \
+    else \
+        echo "Installing Xdebug via PECL"; \
+        pecl install xdebug; \
+    fi \
+    && docker-php-ext-enable xdebug
+
+# Copy entrypoint script
+COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+EXPOSE 9000
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]

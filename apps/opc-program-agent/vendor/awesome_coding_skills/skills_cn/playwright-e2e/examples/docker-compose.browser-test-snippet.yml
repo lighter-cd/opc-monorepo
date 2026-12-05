@@ -1,0 +1,42 @@
+# =============================================================================
+# Browser Test Service — Playwright End-to-End Tests (Self-Built Image)
+# =============================================================================
+# Add this service to your docker-compose.yml to enable browser-based E2E tests.
+# The service uses `profiles: [browser-test]` so it does not start by default.
+#
+# Build once:
+#   docker compose build browser-test
+#
+# Run with:
+#   docker compose run --rm browser-test npx playwright test
+#
+# Or via the test runner:
+#   ./run_tests.sh --browser
+#
+# The image is self-built from debian:bookworm-slim and does not depend on
+# mcr.microsoft.com/playwright or any other external registry after build.
+# =============================================================================
+
+services:
+  browser-test:
+    build:
+      context: .
+      dockerfile: docker/browser-test/Dockerfile.playwright
+      args:
+        APT_MIRROR: ${APT_MIRROR:-}
+        PLAYWRIGHT_CHROMIUM_CHANNEL: ${PLAYWRIGHT_CHROMIUM_CHANNEL:-stable}
+    image: ${PROJECT_NAME:-project}-browser-test:latest
+    profiles:
+      - browser-test
+    volumes:
+      - ./browser-tests:/app/browser-tests
+      - ./playwright.config.js:/app/playwright.config.js:ro
+    working_dir: /app
+    command: npx playwright test
+    environment:
+      - BASE_URL=http://nginx
+    depends_on:
+      nginx:
+        condition: service_started
+    networks:
+      - lnmp

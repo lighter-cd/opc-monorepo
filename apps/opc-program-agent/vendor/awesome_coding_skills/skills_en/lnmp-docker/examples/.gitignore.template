@@ -1,0 +1,30 @@
+# ============================================================================
+# .gitignore template for LNMP Docker projects
+# ============================================================================
+# This is a starter template — append these entries to your project's
+# .gitignore without overwriting existing rules.
+#
+# To apply safely:
+#   while IFS= read -r line; do
+#       [ -z "$line" ] || [[ "$line" == \#* ]] && continue
+#       grep -qxF "$line" .gitignore || echo "$line" >> .gitignore
+#   done < examples/.gitignore.template
+# ============================================================================
+
+# Environment files — contain secrets, never commit
+.env.local
+.env.*.local
+
+# PHP runtime data — mounted as named volumes, generated at runtime
+src/runtime/
+src/storage/
+
+# Composer dependencies — installed at build time, not versioned
+src/vendor/
+src/composer.lock
+
+# xdebug package
+docker/php/extensions/
+
+# IDE
+src/.vscode/

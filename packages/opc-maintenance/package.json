@@ -1,0 +1,39 @@
+{
+  "name": "@opc/maintenance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OPC device maintenance executor: capability pack lifecycle, assistant config, project record deletion",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "opc-maintain": "dist/cli/opc-maintain.js"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "contracts",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build -w @opc/agent-bridge-plugin-opc",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @opc/agent-bridge-plugin-opc",
+    "test": "vitest run && npm test -w @opc/agent-bridge-plugin-opc",
+    "test:watch": "vitest",
+    "pack:local": "npm run typecheck && npm test && npm pack",
+    "package": "npm run build && node scripts/package-release.mjs",
+    "drill:rollback": "npm run build && node scripts/rollback-drill.mjs",
+    "test:plugin": "npm test -w @opc/agent-bridge-plugin-opc",
+    "build:plugin": "npm run build -w @opc/agent-bridge-plugin-opc"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "workspaces": [
+    "packages/*"
+  ]
+}

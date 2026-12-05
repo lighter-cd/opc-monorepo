@@ -1,0 +1,427 @@
+#!/usr/bin/env bash
+# =============================================================================
+# helpers.sh — Shared utilities for page integration test scripts
+# Source this file at the top of each test script:
+#   source "$(dirname "$0")/helpers.sh"
+#
+# Provides HTML-aware assertions, authenticated page navigation, CSRF token
+# extraction, and cookie/session management on top of the standard logging
+# and HTTP primitives.
+# =============================================================================
+set -euo pipefail
+
+# ---- Configuration ----
+# Default BASE_URL port: 8080 (NGINX_PORT from lnmp-docker convention)
+# Override via environment: export NGINX_PORT=80
+NGINX_PORT="${NGINX_PORT:-8080}"
+
+# ---- Colors ----
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+BOLD='\033[1m'
+
+# ---- Counters ----
+PASS_COUNT=0
+FAIL_COUNT=0
+
+# ---- Temp files ----
+COOKIE_JAR=$(mktemp /tmp/page_test_cookies.XXXXXX)
+RESPONSE_HEADERS_FILE=$(mktemp /tmp/page_test_headers.XXXXXX)
+
+cleanup() {
+    rm -f "$COOKIE_JAR" "$RESPONSE_HEADERS_FILE"
+}
+trap cleanup EXIT
+
+# ---- Auth token (set by login_as) ----
+AUTH_TOKEN=""
+
+# ---- Link validation limits ----
+# Maximum number of links to validate per assert_all_links call.
+# Prevents timeouts on pages with very large numbers of links.
+MAX_LINKS_TO_CHECK="${MAX_LINKS_TO_CHECK:-50}"
+
+# Route prefixes treated as internal application pages.
+# Adjust PAGE_ROUTE_PREFIXES to match your project's URL structure.
+# Only paths starting with these prefixes will be link-checked.
+PAGE_ROUTE_PREFIXES="${PAGE_ROUTE_PREFIXES:-/admin/ /hr/ /analyst/ /manager/ /login}"
+
+# =============================================================================
+# Logging
+# =============================================================================
+
+log_pass() {
+    PASS_COUNT=$((PASS_COUNT + 1))
+    echo -e "  ${GREEN}[PASS]${NC} $1"
+}
+
+log_fail() {
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+    echo -e "  ${RED}[FAIL]${NC} $1"
+}
+
+log_info() {
+    echo -e "  ${YELLOW}[INFO]${NC} $1"
+}
+
+# =============================================================================
+# HTTP Utilities
+# =============================================================================
+
+# do_curl <method> <url> [extra curl args...]
+# Low-level curl wrapper. Sets: HTTP_STATUS, RESPONSE_BODY
+# Does NOT send auth token — use do_page_curl for authenticated requests.
+do_curl() {
+    local method="$1"; shift
+    local url="$1"; shift
+
+    local tmp_body
+    tmp_body=$(mktemp /tmp/page_test_body.XXXXXX)
+
+    HTTP_STATUS=$(curl -s -o "$tmp_body" -w "%{http_code}" \
+        -D "$RESPONSE_HEADERS_FILE" \
+        -X "$method" \
+        -b "$COOKIE_JAR" -c "$COOKIE_JAR" \
+        "$@" \
+        "$url")
+
+    RESPONSE_BODY=$(cat "$tmp_body")
+    rm -f "$tmp_body"
+}
+
+# do_page_curl <method> <url> [extra curl args...]
+# Authenticated page request. Sends X-Token header if login_as was called.
+# Sets: HTTP_STATUS, RESPONSE_BODY
+do_page_curl() {
+    local method="$1"; shift
+    local url="$1"; shift
+
+    if [[ -n "$AUTH_TOKEN" ]]; then
+        do_curl "$method" "$url" -H "X-Token: $AUTH_TOKEN" "$@"
+    else
+        do_curl "$method" "$url" "$@"
+    fi
+}
+
+# =============================================================================
+# Authentication
+# =============================================================================
+
+# login_as <username> <password> [login_url]
+# Posts credentials to the login endpoint, extracts the token from the JSON
+# response, and stores it in AUTH_TOKEN for subsequent do_page_curl calls.
+# The login endpoint defaults to ${BASE_URL}/api/auth/login.
+login_as() {
+    local username="$1"
+    local password="$2"
+    local login_url="${3:-${BASE_URL}/api/auth/login}"
+
+    do_curl POST "$login_url" \
+        -H "Content-Type: application/json" \
+        -d "{\"username\":\"${username}\",\"password\":\"${password}\"}"
+
+    if [[ "$HTTP_STATUS" == "200" ]]; then
+        # Extract token — tries common JSON shapes:
+        #   {"data":{"token":"..."}}  or  {"token":"..."}
+        AUTH_TOKEN=$(echo "$RESPONSE_BODY" | grep -oP '"token"\s*:\s*"\K[^"]+' | head -1)
+        if [[ -z "$AUTH_TOKEN" ]]; then
+            log_fail "login_as ${username} — HTTP 200 but no token in response"
+            return 1
+        fi
+        log_pass "login_as ${username} (HTTP 200, token obtained)"
+    else
+        log_fail "login_as ${username} — expected HTTP 200, got HTTP ${HTTP_STATUS}"
+        return 1
+    fi
+}
+
+# =============================================================================
+# Assertions — HTTP
+# =============================================================================
+
+assert_status() {
+    local expected="$1"
+    local label="$2"
+    if [[ "$HTTP_STATUS" == "$expected" ]]; then
+        log_pass "$label (HTTP $HTTP_STATUS)"
+    else
+        log_fail "$label — expected HTTP $expected, got HTTP $HTTP_STATUS"
+    fi
+}
+
+assert_content_type_html() {
+    local label="$1"
+    if grep -qi "content-type:.*text/html" "$RESPONSE_HEADERS_FILE" 2>/dev/null; then
+        log_pass "$label"
+    else
+        log_fail "$label — Content-Type is not text/html"
+    fi
+}
+
+# =============================================================================
+# Assertions — HTML Body
+# =============================================================================
+
+# assert_html_contains <substring> <label>
+# Asserts that RESPONSE_BODY contains the given substring (case-sensitive).
+assert_html_contains() {
+    local substring="$1"
+    local label="$2"
+    if echo "$RESPONSE_BODY" | grep -qF "$substring"; then
+        log_pass "$label"
+    else
+        log_fail "$label — HTML does not contain '${substring}'"
+    fi
+}
+
+# assert_html_not_contains <substring> <label>
+# Asserts that RESPONSE_BODY does NOT contain the given substring.
+assert_html_not_contains() {
+    local substring="$1"
+    local label="$2"
+    if echo "$RESPONSE_BODY" | grep -qF "$substring"; then
+        log_fail "$label — HTML unexpectedly contains '${substring}'"
+    else
+        log_pass "$label"
+    fi
+}
+
+# assert_html_element <tag_fragment> <label>
+# Shortcut: asserts the HTML contains an element matching the given fragment.
+# Example: assert_html_element 'id="employeeTable"' "Employee table present"
+assert_html_element() {
+    local fragment="$1"
+    local label="$2"
+    if echo "$RESPONSE_BODY" | grep -q "$fragment"; then
+        log_pass "$label"
+    else
+        log_fail "$label — HTML element '${fragment}' not found"
+    fi
+}
+
+# =============================================================================
+# Assertions — JSON (for API calls made during page workflows)
+# =============================================================================
+
+assert_json_field() {
+    local field="$1"
+    local expected="$2"
+    local label="$3"
+    if echo "$RESPONSE_BODY" | grep -qE "\"$field\"\s*:\s*\"?${expected}\"?"; then
+        log_pass "$label"
+    else
+        log_fail "$label — field '$field' not equal to '$expected' in response"
+    fi
+}
+
+assert_body_contains() {
+    local substring="$1"
+    local label="$2"
+    if echo "$RESPONSE_BODY" | grep -qF "$substring"; then
+        log_pass "$label"
+    else
+        log_fail "$label — response body does not contain '$substring'"
+    fi
+}
+
+# =============================================================================
+# CSRF Token Extraction
+# =============================================================================
+
+# extract_csrf_from_html [field_name]
+# Extracts a CSRF token from the last fetched HTML response.
+# Searches for (in order):
+#   1. <meta name="csrf-token" content="...">
+#   2. <input type="hidden" name="<field_name>" value="...">
+# Sets the global variable CSRF_TOKEN.
+# Default field_name: _token
+extract_csrf_from_html() {
+    local field_name="${1:-_token}"
+    CSRF_TOKEN=""
+
+    # Try <meta name="csrf-token" content="...">
+    CSRF_TOKEN=$(echo "$RESPONSE_BODY" | grep -oP '<meta\s+name="csrf-token"\s+content="\K[^"]+' | head -1)
+
+    # Fallback: <input type="hidden" name="..." value="...">
+    if [[ -z "$CSRF_TOKEN" ]]; then
+        CSRF_TOKEN=$(echo "$RESPONSE_BODY" | grep -oP "name=\"${field_name}\"\s+value=\"\K[^\"]+|value=\"\K[^\"]+(?=\"\s*[^>]*name=\"${field_name}\")" | head -1)
+    fi
+}
+
+# =============================================================================
+# Link Validation
+# =============================================================================
+
+# assert_all_links <html_body> [current_path]
+# Extracts every internal link (href) from the given HTML, deduplicates them,
+# and validates each returns HTTP 200 with Content-Type text/html and meaningful
+# page content. Integrates with PASS_COUNT/FAIL_COUNT.
+#
+# Internal links are paths starting with / that match PAGE_ROUTE_PREFIXES
+# (e.g., /admin/, /hr/, /analyst/, /manager/, /login). Static assets (/static/),
+# fragment-only anchors (#), javascript: URIs, logout paths, and external URLs
+# are excluded.
+#
+# Optional second argument <current_path> skips links that point to the same
+# page (avoids redundant checks).
+#
+# Usage:
+#   do_page_curl GET "${BASE_URL}/admin/dashboard"
+#   assert_all_links "$RESPONSE_BODY" "/admin/dashboard"
+assert_all_links() {
+    local html="$1"
+    local current_path="${2:-}"
+
+    if [[ -z "$html" ]]; then
+        log_fail "assert_all_links — empty HTML body, nothing to scan"
+        return 1
+    fi
+
+    # Extract all href values from the HTML (use grep -o with basic regex for portability)
+    local raw_links
+    raw_links=$(echo "$html" | grep -oE 'href="[^"]*"' | sed 's/^href="//;s/"$//' || true)
+
+    if [[ -z "$raw_links" ]]; then
+        log_info "assert_all_links — no href attributes found in HTML"
+        return 0
+    fi
+
+    # Build route prefix filter: match paths starting with any of the configured prefixes
+    # Escape / for sed and join with \| for grep -E alternation
+    local prefix_pattern=""
+    for prefix in $PAGE_ROUTE_PREFIXES; do
+        if [[ -n "$prefix_pattern" ]]; then
+            prefix_pattern="${prefix_pattern}|"
+        fi
+        # Escape slashes and add start-of-string anchor
+        prefix_pattern="${prefix_pattern}^${prefix}"
+    done
+
+    if [[ -z "$prefix_pattern" ]]; then
+        # Fallback: match any path starting with /
+        prefix_pattern="^/"
+    fi
+
+    # Filter to internal application paths only:
+    # - Must start with a configured route prefix
+    # - Must NOT be /logout (would invalidate session for subsequent checks)
+    # - Must NOT start with /static/ (assets)
+    # - Must NOT be just # or start with # (fragment anchors)
+    # - Must NOT start with javascript:
+    # - Must NOT be an absolute URL (http://, https://, //)
+    # - Must NOT match the current page (if current_path provided)
+    local filtered_links
+    filtered_links=$(echo "$raw_links" \
+        | grep -E '^/' \
+        | grep -vE '^/static/|^/assets/|^/uploads/' \
+        | grep -vE '^#|^javascript:|^//|^http' \
+        | grep -vE '^/logout' \
+        | sort -u || true)
+
+    # Further filter by route prefixes
+    local internal_links
+    if [[ -n "$prefix_pattern" ]]; then
+        internal_links=$(echo "$filtered_links" | grep -E "$prefix_pattern" || true)
+    else
+        internal_links="$filtered_links"
+    fi
+
+    # Exclude the current page (avoids redundant self-check)
+    if [[ -n "$current_path" ]]; then
+        local escaped_current
+        escaped_current=$(echo "$current_path" | sed 's/[][\.^$*+?()]/\\&/g')
+        internal_links=$(echo "$internal_links" | grep -vE "^${escaped_current}$" || true)
+    fi
+
+    if [[ -z "$internal_links" ]]; then
+        log_info "assert_all_links — no internal links found after filtering"
+        return 0
+    fi
+
+    local broken=0
+    local total=0
+    local checked=0
+
+    # Save current response state so we can restore after validation
+    local saved_status="$HTTP_STATUS"
+    local saved_body="$RESPONSE_BODY"
+
+    while IFS= read -r link_path; do
+        [[ -z "$link_path" ]] && continue
+        total=$((total + 1))
+
+        # Honor link validation limit
+        if [[ "$checked" -ge "$MAX_LINKS_TO_CHECK" ]]; then
+            log_info "assert_all_links: reached limit of ${MAX_LINKS_TO_CHECK} links, skipping remaining ${total} link(s)"
+            break
+        fi
+        checked=$((checked + 1))
+
+        do_page_curl GET "${BASE_URL}${link_path}"
+
+        if [[ "$HTTP_STATUS" != "200" ]]; then
+            log_fail "Link ${link_path} — expected HTTP 200, got HTTP ${HTTP_STATUS}"
+            broken=$((broken + 1))
+            continue
+        fi
+
+        if ! grep -qi "content-type:.*text/html" "$RESPONSE_HEADERS_FILE" 2>/dev/null; then
+            log_fail "Link ${link_path} — Content-Type is not text/html"
+            broken=$((broken + 1))
+            continue
+        fi
+
+        # Verify the response is a real HTML page, not a JSON error or empty body
+        if echo "$RESPONSE_BODY" | grep -qE 'tp-page-content|<html|<body'; then
+            log_pass "Link ${link_path} OK"
+        else
+            log_fail "Link ${link_path} — response has no page content (possible JSON error or empty body)"
+            broken=$((broken + 1))
+        fi
+    done <<< "$internal_links"
+
+    # Restore response state so subsequent assertions in the caller work
+    HTTP_STATUS="$saved_status"
+    RESPONSE_BODY="$saved_body"
+
+    if [[ "$broken" -gt 0 ]]; then
+        log_info "assert_all_links: ${broken}/${checked} broken link(s) out of ${total} total link(s) detected"
+    else
+        log_pass "assert_all_links: all ${checked} link(s) OK (${total} total, $((total - checked)) skipped due to limit)"
+    fi
+}
+
+# =============================================================================
+# Cookie Assertions
+# =============================================================================
+
+assert_cookie_exists() {
+    local cookie_name="$1"
+    local label="$2"
+    if grep -q "$cookie_name" "$COOKIE_JAR" 2>/dev/null; then
+        log_pass "$label"
+    else
+        log_fail "$label — cookie '$cookie_name' not found in jar"
+    fi
+}
+
+# =============================================================================
+# Summary
+# =============================================================================
+
+print_summary() {
+    local total=$((PASS_COUNT + FAIL_COUNT))
+    echo ""
+    echo "============================================"
+    echo -e " Results: ${GREEN}${PASS_COUNT} passed${NC}, ${RED}${FAIL_COUNT} failed${NC} out of ${total} assertions"
+    echo "============================================"
+    echo ""
+
+    if [[ "$FAIL_COUNT" -gt 0 ]]; then
+        exit 1
+    fi
+    exit 0
+}

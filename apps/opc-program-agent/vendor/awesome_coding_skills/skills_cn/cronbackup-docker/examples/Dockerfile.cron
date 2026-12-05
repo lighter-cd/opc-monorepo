@@ -1,0 +1,33 @@
+# ============================================================================
+# Cron Backup Container — Dockerfile (Debian-based)
+# ============================================================================
+# Lightweight container for scheduled database backups.
+# Uses php:cli as base for Debian compatibility with lnmp-docker.
+# No PHP extensions compiled — only shell tools needed.
+# ============================================================================
+
+ARG PHP_VERSION=8.2
+FROM php:${PHP_VERSION}-cli
+
+ARG APT_MIRROR
+
+# Optional: replace Debian mirror for faster builds in restricted networks
+# Supports both DEB822 format (Bookworm+) and legacy sources.list
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list; \
+    fi
+
+# Install only the tools needed for database backup
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        mariadb-client \
+        curl \
+        gzip \
+        cron \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy entrypoint script
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENTRYPOINT ["/entrypoint.sh"]

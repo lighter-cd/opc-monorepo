@@ -1,0 +1,90 @@
+[
+  {
+    "query": "I have a legacy ThinkPHP project I want to containerize. It needs nginx + php-fpm + mysql to run. Generate docker-compose and corresponding Dockerfiles for me.",
+    "should_trigger": true
+  },
+  {
+    "query": "PHP-FPM won't start in Docker. Nginx keeps reporting 502 Bad Gateway, upstream connection refused in access.log. Help me figure out what's wrong.",
+    "should_trigger": true
+  },
+  {
+    "query": "I need to run php8.2 + mysql8.0 + nginx1.25 in Docker. Make sure ports don't conflict with my other project's port 80 and 3306.",
+    "should_trigger": true
+  },
+  {
+    "query": "Can't connect to MySQL 8 container with an old Navicat version. It reports caching_sha2_password or authentication plugin cannot be loaded. How to fix?",
+    "should_trigger": true
+  },
+  {
+    "query": "Help me run this PHP repo with Docker. It needs to connect to a database. Code is in src/, dependencies managed by Composer.",
+    "should_trigger": true
+  },
+  {
+    "query": "I want the PHP Dockerfile as a multi-stage build with 4 stages: builder, production, test, dev. Install core extensions: pdo_mysql, zip, intl, mbstring, opcache, bcmath.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a healthcheck to the MySQL service in docker-compose, and create a dedicated healthcheck user using mysql_native_password.",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm using php:8.1-fpm image and want to run cron scheduled tasks in the container. How to package crontab into the image and auto-start cron daemon in production?",
+    "should_trigger": true
+  },
+  {
+    "query": "Nginx reverse proxy to php-fpm — accessing .php files results in download or 404. I suspect SCRIPT_FILENAME is not set correctly. How to configure fastcgi_param?",
+    "should_trigger": true
+  },
+  {
+    "query": "Orchestrate nginx, php-fpm, and mysql services with docker-compose. COPY PHP source into the image (no volume mount), only mount runtime and storage.",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm starting a new PHP project with nginx + php-fpm + mysql. I want to set up a development-ready LNMP Docker environment from scratch. Generate directory structure and docker-compose.",
+    "should_trigger": true
+  },
+  {
+    "query": "Just starting a new project and want to run php+mysql+nginx with Docker directly. Help me set up a working dev environment from directory structure onwards.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add scheduled backups for MySQL in Docker. Dump the database locally using cron at 2 AM daily. Write a backup script.",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me write unit tests for this PHP class using PHPUnit. Test various edge cases of UserService::register.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write browser automation tests simulating user login, opening dashboard, and screenshot comparison that can run in CI.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a WeChat Mini Program homepage, wxml+wxss, with a top carousel and product list below, click to navigate to details.",
+    "should_trigger": false
+  },
+  {
+    "query": "I installed nginx directly via apt on my server (not Docker). Accessing PHP files returns 404, and pathinfo doesn't work either.",
+    "should_trigger": false
+  },
+  {
+    "query": "How to install the PHP redis extension on Ubuntu? pecl install or apt install php-redis?",
+    "should_trigger": false
+  },
+  {
+    "query": "Deploy a Node.js + PostgreSQL project with docker-compose, frontend is Next.js. Help me write the compose file.",
+    "should_trigger": false
+  },
+  {
+    "query": "My Laravel project can't connect to a remote Alibaba Cloud RDS. Error: SQLSTATE[HY000] connection refused.",
+    "should_trigger": false
+  },
+  {
+    "query": "MySQL 8 installed via brew on Mac. How to remove ONLY_FULL_GROUP_BY from sql_mode?",
+    "should_trigger": false
+  },
+  {
+    "query": "Explain PHP-FPM process management modes. What's the difference between dynamic and static, and how to configure worker count?",
+    "should_trigger": false
+  }
+]

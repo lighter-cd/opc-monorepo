@@ -1,0 +1,15 @@
+维护层:
+    ✔ 建立起 agent-bridge 的插件机制 @done(26-12-03 10:55)
+    ✔ 实现维护层插件 @done(26-12-03 10:55)
+    其余环境使用 本地包测试:
+        ☐ notebook windows
+        ☐ notebook wsl2
+        ☐ desktop windows
+        ☐ desktop wsl2
+能力层:
+    ☐ 项目扫描结果接入hub
+    ☐ 项目清除能力接入hub
+    ☐ 构建发布版上传能力接入hub
+    ☐ 下载最新的发布版能力接入hub
+☐ 在项目中下发命令
+☐ worktree 相关能力接入hub

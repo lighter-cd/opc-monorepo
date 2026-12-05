@@ -1,0 +1,12 @@
+# 变更日志
+- 2026-07-01 v4：约束单元阶段启动的 Docker 目标。`run_tests.sh.template` 现在使用 `docker compose --profile test build test` + `--profile test run --rm test`，仅启动隔离的 `test` service —— Mock 单元测试绝不启动 app stack（nginx/php/mysql）。添加了核心规则条目、注意事项陷阱，并更新了第 5 步验证命令。
+- 2026-07-01 v3：引入 **backend root** 约定。`unit_tests/` 和 `run_tests.sh` 现在位于存放 `composer.json`/`docker-compose.yml` 的目录中 —— 单栈项目为仓库根目录，full-stack monorepo 为 `backend/` 目录（后端与 `frontend/`/`mobile/` 分离）。更新了第 1 步说明和项目结构示意图。
+- 2026-06-28 v2：重构为 SOP 格式并分离内容
+  - SKILL.md 改为 SOP 骨架（概述 → 5 步操作指令 → 核心规则 → 注意事项 → 相关技能），从 264 行精简至 158 行
+  - 将 PHPUnit 完整配置示例外移至 `examples/phpunit.xml.template`
+  - 将 Bootstrap 完整示例外移至 `examples/bootstrap.php.template`
+  - 新增 `examples/AuthServiceTest.php.template` —— 完整的 Mock 测试类示例
+  - 新增 `references/unit-test-conventions.md` —— Mock 规则、PSR-4 命名、Data Provider、断言最佳实践
+  - 新增 `references/execution-guide.md` —— Docker/无 Docker 执行、模式选择、常见问题
+  - 与 lnmp-docker 的 SOP + 参考引用 + 模板结构保持一致
+- 2026-06-27 v1：从 lnmp-test v9 分离为独立的 PHP 单元测试技能。涵盖 PHPUnit 配置、Bootstrap、Mock 约定、Docker test service 集成、生产/开发模式选择。

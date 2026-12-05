@@ -1,0 +1,31 @@
+<?php
+/**
+ * Database Configuration — Cycle Database
+ *
+ * Provides a lightweight, non-ORM SQL query builder.
+ * Cycle Database is a semantic PDO wrapper with a fluent query builder.
+ * It does NOT force an ORM — use it as a pure SQL abstraction layer.
+ */
+declare(strict_types=1);
+
+use Cycle\Database\Config\MySQL\DsnConnectionConfig;
+use Cycle\Database\Config\DatabaseConfig;
+use Cycle\Database\DatabaseManager;
+
+$env = parse_ini_file(__DIR__ . '/../.env', true) ?? [];
+
+$dbal = new DatabaseManager(new DatabaseConfig([
+    'default' => 'default',
+    'databases' => [
+        'default' => ['connection' => 'mysql'],
+    ],
+    'connections' => [
+        'mysql' => new DsnConnectionConfig(
+            $env['DB_DSN'] ?? 'mysql:host=mysql;dbname=app;charset=utf8mb4',
+            $env['DB_USERNAME'] ?? 'app',
+            $env['DB_PASSWORD'] ?? 'secret',
+        ),
+    ],
+]));
+
+return $dbal;

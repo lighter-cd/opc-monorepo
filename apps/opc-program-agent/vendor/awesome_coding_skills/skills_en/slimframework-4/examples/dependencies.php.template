@@ -1,0 +1,35 @@
+<?php
+/**
+ * Dependency Injection Container Definitions
+ *
+ * Uses PHP-DI container. All dependencies are defined here.
+ * Controllers and services are auto-wired by PHP-DI.
+ */
+declare(strict_types=1);
+
+use Cycle\Database\DatabaseManager;
+use DI\ContainerBuilder;
+use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+
+$settings = require __DIR__ . '/settings.php';
+
+$containerBuilder = new ContainerBuilder();
+$containerBuilder->addDefinitions([
+    'settings' => $settings,
+
+    LoggerInterface::class => function (ContainerInterface $c) {
+        $loggerSettings = $c->get('settings')['logger'];
+        $logger = new \Monolog\Logger($loggerSettings['name']);
+        $logger->pushHandler(
+            new \Monolog\Handler\StreamHandler($loggerSettings['path'], $loggerSettings['level'])
+        );
+        return $logger;
+    },
+
+    DatabaseManager::class => function () {
+        return require __DIR__ . '/database.php';
+    },
+]);
+
+return $containerBuilder->build();

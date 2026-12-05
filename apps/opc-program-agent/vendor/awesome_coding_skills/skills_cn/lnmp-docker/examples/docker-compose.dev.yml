@@ -1,0 +1,41 @@
+# ============================================================================
+# docker-compose.dev.yml — local development overrides
+# ============================================================================
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# This file overrides the production Compose file for local development:
+#   - Builds the PHP `dev` stage (includes Xdebug).
+#   - Mounts source code for live reload (no rebuild on file changes).
+#   - Mounts Xdebug configuration for easy tuning.
+#   - Binds runtime/storage as host directories for easy log access.
+#
+# DO NOT use this file in production.
+# ============================================================================
+
+services:
+  nginx:
+    container_name: ${PROJECT_NAME:-project}-nginx-dev
+    volumes:
+      - ./src/storage:/var/www/html/storage
+      - ./src/public/static:/var/www/html/public/static
+  php:
+    build:
+      target: dev
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.2}
+        APT_MIRROR: ${APT_MIRROR:-}
+        COMPOSER_MIRROR: ${COMPOSER_MIRROR:-}
+        XDEBUG_VERSION: ${XDEBUG_VERSION:-}      
+    image: ${PROJECT_NAME:-project}-php-dev:latest
+    container_name: ${PROJECT_NAME:-project}-php-dev
+    volumes:
+      - ~/.vscode-server:/root/.vscode-server
+      - ./src:/var/www/html
+      - ./src/runtime:/var/www/html/runtime
+      - ./src/storage:/var/www/html/storage
+      - ./docker/php/xdebug.ini:/usr/local/etc/php/conf.d/xdebug.ini:ro
+  test:
+    container_name: ${PROJECT_NAME:-project}-test-dev
+    volumes:
+      - ./unit_tests:/var/www/html/unit_tests:ro
+      - ./src:/var/www/html

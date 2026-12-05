@@ -1,0 +1,90 @@
+[
+  {
+    "query": "我有个 ThinkPHP 的老项目想容器化，需要 nginx + php-fpm + mysql 一套跑起来，帮我生成 docker-compose 和对应的 Dockerfile",
+    "should_trigger": true
+  },
+  {
+    "query": "docker里php-fpm起不来 nginx一直报502 Bad Gateway access.log里upstream connection refused 帮看下咋回事",
+    "should_trigger": true
+  },
+  {
+    "query": "要在 docker 里跑 php8.2 + mysql8.0 + nginx1.25，端口别跟我另一个项目的 80 和 3306 冲突",
+    "should_trigger": true
+  },
+  {
+    "query": "mysql8 的容器用老版本 Navicat 连不上，报 caching_sha2_password 或者 authentication plugin cannot be loaded，怎么解决",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把这个php仓库用docker跑起来 要连数据库 代码在src里 composer管理依赖",
+    "should_trigger": true
+  },
+  {
+    "query": "php 的 Dockerfile 想做成多阶段构建，分 builder、生产、测试、开发四个 stage，核心扩展装 pdo_mysql zip intl mbstring opcache bcmath",
+    "should_trigger": true
+  },
+  {
+    "query": "给 docker-compose 里的 mysql 服务加个健康检查，再建个专门的健康检查用户，用 mysql_native_password 那种",
+    "should_trigger": true
+  },
+  {
+    "query": "我用的 php:8.1-fpm 镜像，想在容器里跑 cron 定时任务，怎么把 crontab 打包进镜像，生产环境自动起 cron 守护进程",
+    "should_trigger": true
+  },
+  {
+    "query": "nginx 反代到 php-fpm，访问 .php 文件直接变成下载或者 404，怀疑 SCRIPT_FILENAME 没设对，fastcgi_param 怎么配",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我把 nginx、php-fpm、mysql 三个服务用 docker-compose 编排到一起，PHP 源码用 COPY 打进镜像不要 volume 挂载，只挂 runtime 和 storage",
+    "should_trigger": true
+  },
+  {
+    "query": "我要新建一个 PHP 项目，技术栈 nginx + php-fpm + mysql，想从零用 Docker 搭一套能直接开发的 LNMP 环境，帮我把目录结构和 docker-compose 都生成好",
+    "should_trigger": true
+  },
+  {
+    "query": "新项目刚起步，想直接用 docker 跑 php+mysql+nginx 这套，从搭目录开始帮我整一套能跑起来的开发环境",
+    "should_trigger": true
+  },
+  {
+    "query": "给我 docker 里的 mysql 加个定时备份，每天凌晨2点用 cron 把数据库 dump 到本地，写个备份脚本",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我给这个 PHP 类写单元测试，用 PHPUnit，测下 UserService::register 的各种边界情况",
+    "should_trigger": false
+  },
+  {
+    "query": "写个浏览器自动化测试，模拟用户登录、点开仪表盘、截图对比页面，要能在 CI 里跑",
+    "should_trigger": false
+  },
+  {
+    "query": "写一个微信小程序首页，wxml+wxss，顶部轮播图下面商品列表，点击跳详情",
+    "should_trigger": false
+  },
+  {
+    "query": "我服务器上直接 apt 装的 nginx（不是 Docker），访问 php 文件 404，pathinfo 也不生效",
+    "should_trigger": false
+  },
+  {
+    "query": "Ubuntu 上 PHP 怎么装 redis 扩展？pecl install 还是 apt 装 php-redis",
+    "should_trigger": false
+  },
+  {
+    "query": "用 docker-compose 部署一个 Node.js + PostgreSQL 项目，前端 Next.js，帮我写 compose 文件",
+    "should_trigger": false
+  },
+  {
+    "query": "我的 Laravel 项目连不上远程阿里云 RDS，报 SQLSTATE[HY000] connection refused",
+    "should_trigger": false
+  },
+  {
+    "query": "mac 上 brew 装的 mysql8，sql_mode 怎么去掉 ONLY_FULL_GROUP_BY",
+    "should_trigger": false
+  },
+  {
+    "query": "解释下 php-fpm 的进程管理模式，dynamic 和 static 有啥区别，worker 数怎么配",
+    "should_trigger": false
+  }
+]
