@@ -32,8 +32,8 @@
 - `skills/opc-capabilities/`
 - 维护契约（已迁到 `opc-maintenance`）
 
-安装、状态、回滚、卸载、助手配置写入和删除维护由
-`/home/lighter/projects/opc-maintenance` 负责。
+安装、状态、回滚、卸载、助手配置写入和删除维护由 monorepo 中的
+`packages/opc-maintenance` 负责。
 
 ## 技术栈
 

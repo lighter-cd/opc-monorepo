@@ -1,7 +1,7 @@
 # OPC Hub 实施计划
 
-> 本文是 `/home/lighter/projects/opc_hub` 的落地计划与验收基线。
-> 协议来源：`agent-bridge/site/src/content/docs/zh-cn/protocol/`、`.../api/`。
+> 本文是 monorepo 中 `apps/opc-hub` 的落地计划与验收基线。
+> 协议来源：`../../packages/agent-bridge/site/src/content/docs/zh-cn/protocol/`、`.../api/`。
 
 ## 1. 目标
 

@@ -77,7 +77,13 @@ agent-bridge 的上游来源单独保留：
    - 删除其独立 `package-lock.json`
    - `astro build` 与 Pagefind 索引已验证通过
 
-4. **CI**
+4. **跨项目路径**
+   - `apps/opc-hub` 的 AGENTS/README/实施计划中的协议来源改为 `../../packages/agent-bridge/...`
+   - `apps/opc-hub/scripts/e2e-plugin.mjs` 的默认目录改为 `../../packages/{agent-bridge,opc-maintenance,opc-capabilities}`
+   - `apps/opc-hub/scripts/smoke-bridge.mjs` 的默认 bridge 目录改为 `../../packages/agent-bridge`
+   - `packages/opc-capabilities/openspec/project.md` 中旧的绝对路径改为 `packages/opc-maintenance`
+
+5. **CI**
    - `packages/agent-bridge/.github/workflows/` 仍随包保留，但 GitHub 只读取仓库根 `.github/workflows/`，所以不会自动运行
    - 需要时在根目录新建统一 CI；可先跑 `npm ci && npm run typecheck && npm test && npm run build`
 

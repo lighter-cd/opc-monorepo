@@ -26,12 +26,14 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const HUB_DIR = resolve(process.env.OPC_HUB_DIR || process.cwd());
-const BRIDGE_DIR = resolve(process.env.AGENT_BRIDGE_DIR || join(HUB_DIR, '..', 'agent-bridge'));
+const BRIDGE_DIR = resolve(
+  process.env.AGENT_BRIDGE_DIR || join(HUB_DIR, '..', '..', 'packages', 'agent-bridge'),
+);
 const MAINTENANCE_DIR = resolve(
-  process.env.OPC_MAINTENANCE_DIR || join(HUB_DIR, '..', 'opc-maintenance'),
+  process.env.OPC_MAINTENANCE_DIR || join(HUB_DIR, '..', '..', 'packages', 'opc-maintenance'),
 );
 const CAPABILITIES_DIR = resolve(
-  process.env.OPC_CAPABILITIES_DIR || join(HUB_DIR, '..', 'opc-capabilities'),
+  process.env.OPC_CAPABILITIES_DIR || join(HUB_DIR, '..', '..', 'packages', 'opc-capabilities'),
 );
 const PLUGIN_DIR = join(MAINTENANCE_DIR, 'packages', 'agent-bridge-plugin-opc');
 const SKIP_UI = process.argv.includes('--skip-ui');

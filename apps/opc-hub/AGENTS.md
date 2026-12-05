@@ -1,7 +1,7 @@
 # AGENTS.md — OPC Hub 项目规则
 
 > 平台侧应用：实现 Agent Bridge 的绑定 HTTP 端点 + WebSocket 任务通道，并提供浏览器看板。
-> 协议权威来源：`../agent-bridge/site/src/content/docs/zh-cn/protocol/` 与 `../agent-bridge/site/src/content/docs/zh-cn/api/`。
+> 协议权威来源：`../../packages/agent-bridge/site/src/content/docs/zh-cn/protocol/` 与 `../../packages/agent-bridge/site/src/content/docs/zh-cn/api/`。
 
 ## 技术栈
 
@@ -48,7 +48,7 @@ src/web/（浏览器）只依赖 http API 与 SSE，不导入服务端代码
 
 ## 能力层与项目
 
-- 设备侧能力层在独立项目 `../opc-capabilities`；本仓库只负责部署、解析和展示，不复制其安装/扫描逻辑。
+- 设备侧能力层在同仓库的 `packages/opc-capabilities`；本应用只负责部署、解析和展示，不复制其安装/扫描逻辑。
 - 部署与项目发现都通过普通 `run_task` + 固定 prompt + `OPC_DEPLOY` / `OPC_PROJECT` 哨兵完成。
 - 协议没有项目实体；项目是平台侧 `projects` 表，`run_task` 仍然只认 `cwd`。
 - 部署是远程代码执行：固定 commit、显式确认、不把 Git token 写进任务 prompt。

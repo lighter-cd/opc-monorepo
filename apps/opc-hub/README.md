@@ -7,7 +7,7 @@ Agent Bridge 的**平台侧**实现：接收设备绑定、维持出站 WebSocke
 - 协议：Agent Bridge wire protocol 1.0
 - 默认地址：`http://127.0.0.1:8788`
 
-> 协议权威来源：`agent-bridge/site/src/content/docs/zh-cn/protocol/` 与 `.../api/`。
+> 协议权威来源：`../../packages/agent-bridge/site/src/content/docs/zh-cn/protocol/` 与 `.../api/`。
 > 本项目的逐条覆盖情况见 [`docs/protocol-coverage.md`](docs/protocol-coverage.md)，实施计划见 [`docs/implementation-plan.md`](docs/implementation-plan.md)。
 
 ## 功能
@@ -23,10 +23,10 @@ Agent Bridge 的**平台侧**实现：接收设备绑定、维持出站 WebSocke
 ## 快速开始
 
 ```bash
-cd /home/lighter/projects/opc_hub
+cd /home/lighter/projects/opc-monorepo
 npm install
-npm run build
-npm start
+npm run build -w opc-hub
+npm start -w opc-hub
 # 打开 http://127.0.0.1:8788
 ```
 
@@ -128,7 +128,7 @@ npm run build       # tsc：dist/ + public/assets/
 npm run typecheck
 npm test            # Vitest：单元 + 模拟 bridge 集成测试
 npm start
-npm run smoke:bridge -- ../agent-bridge   # 可选：拉真实 bridge 做端到端验证
+npm run smoke:bridge -- ../../packages/agent-bridge   # 可选：拉真实 bridge 做端到端验证
 ```
 
 `smoke:bridge` 需要平台已启动（默认 `http://127.0.0.1:8788`），并通过 `OPC_URL` 覆盖地址。
@@ -138,9 +138,9 @@ npm run smoke:bridge -- ../agent-bridge   # 可选：拉真实 bridge 做端到�
 
 ```bash
 npm run build
-(cd ../agent-bridge && npm run build)
-(cd ../opc-maintenance && npm run build)   # 含 packages/agent-bridge-plugin-opc
-(cd ../opc-capabilities && npm run build && npm run manifest)
+(cd ../../packages/agent-bridge && npm run build)
+(cd ../../packages/opc-maintenance && npm run build)   # 含 packages/agent-bridge-plugin-opc
+(cd ../../packages/opc-capabilities && npm run build && npm run manifest)
 npm run e2e:plugin                 # 含无头浏览器 UI
 npm run e2e:plugin -- --skip-ui    # 只跑命令/API 链路
 ```

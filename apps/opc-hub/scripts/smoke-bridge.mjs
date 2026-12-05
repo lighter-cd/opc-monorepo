@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const PLATFORM = (process.env.OPC_URL || 'http://127.0.0.1:8788').replace(/\/+$/, '');
-const BRIDGE_DIR = resolve(process.argv[2] || process.env.AGENT_BRIDGE_DIR || '../agent-bridge');
+const BRIDGE_DIR = resolve(process.argv[2] || process.env.AGENT_BRIDGE_DIR || '../../packages/agent-bridge');
 const TIMEOUT_MS = 120_000;
 
 const b64 = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
