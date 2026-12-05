@@ -1,6 +1,6 @@
 # agent-bridge 上游同步
 
-本仓库按「快照首提交」策略合并历史：monorepo 的 `main` 分支没有导入 agent-bridge 原来的 152 条提交。为了不丢失上游来源，迁移时保留了以下内容：
+本仓库按「快照首提交」策略合并历史：monorepo 的 `master` 分支没有导入 agent-bridge 原来的 152 条提交。为了不丢失上游来源，迁移时保留了以下内容：
 
 | 项目 | 值 |
 | --- | --- |
@@ -12,6 +12,8 @@
 | 本地裸镜像 | `.git/upstream/agent-bridge.git`（不在工作树中，不会提交） |
 
 > 迁移时本机无法访问 GitHub（`git ls-remote upstream` 超时），因此裸镜像里只有原来的 `master` 和 `refs/remotes/origin/*`；`upstream` 远端 URL 已写入镜像配置，待网络可用时再抓取。
+>
+> monorepo 主仓库只保留 `agent-bridge-upstream` 这一个 agent-bridge 远端；原来的 `agent-bridge-fork` 远端已移除。fork 地址仅保留在裸镜像的 `origin` 配置中。
 
 ## 1. 抓取上游
 
@@ -35,7 +37,7 @@ git -C .git/upstream/agent-bridge.git diff --stat \
 
 ## 2. 以补丁方式应用到 monorepo
 
-因为 `main` 与上游没有共同祖先，不能直接 `git merge`。把上游 diff 按 `packages/agent-bridge/` 前缀应用：
+因为 `master` 与上游没有共同祖先，不能直接 `git merge`。把上游 diff 按 `packages/agent-bridge/` 前缀应用：
 
 ```bash
 cd /home/lighter/projects/opc-monorepo

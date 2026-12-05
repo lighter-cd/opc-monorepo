@@ -34,6 +34,26 @@ npx turbo run test --filter=agent-bridge-service
 npm run dev -w opc-hub
 ```
 
+## 远程仓库
+
+| remote | URL | 用途 |
+| --- | --- | --- |
+| `origin` | `git@gitee.com:witink_frontier/opc-monorepo.git` | 默认 pull/push 目标；`master` 跟踪 `origin/master` |
+| `github` | `https://github.com/lighter-cd/opc-monorepo.git` | 次要镜像；pull/push 必须显式写 remote 名 |
+| `agent-bridge-upstream` | `https://github.com/shaylanwu/agent-bridge.git` | agent-bridge 上游参考，仅用于同步 |
+
+默认分支为 `master`：
+
+```bash
+# 默认远程（Gitee）
+git pull
+git push
+
+# 次要远程（GitHub），必须显式指定
+git pull github master
+git push github master
+```
+
 ## 本地运行
 
 ```bash
