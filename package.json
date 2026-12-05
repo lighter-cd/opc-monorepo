@@ -4,6 +4,10 @@
   "private": true,
   "description": "OPC unified monorepo: agent-bridge, platform hub, program agent, capabilities and maintenance",
   "license": "MIT",
+  "author": {
+    "name": "lighter",
+    "email": "lighter_cd@hotmail"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

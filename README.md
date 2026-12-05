@@ -86,6 +86,10 @@ agent-bridge 的完整历史没有导入本仓库（按快照策略），但已�
 
 MIT，见 [LICENSE](LICENSE)。
 
+```text
+Copyright (c) 2026 lighter (Witink Frontier) <lighter_cd@hotmail>
+```
+
 - `packages/agent-bridge` 保留其原有的 MIT 版权声明：[LICENSE](packages/agent-bridge/LICENSE)。
 - `packages/opc-program-agent/vendor/awesome_coding_skills` 等第三方 vendored 目录保留各自原始许可证。
 
