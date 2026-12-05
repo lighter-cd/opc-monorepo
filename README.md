@@ -53,7 +53,7 @@ npx turbo run build:bump --filter=@opc/capabilities
 
 ```text
 dist/
-├── agent-bridge-service-1.0.1.tgz
+├── agent-bridge-service-1.0.2.tgz
 ├── opc-agent-bridge-plugin-opc-0.1.1.tgz
 ├── opc-hub-0.1.1.tgz
 ├── opc_agent-1.0.1.tgz
@@ -62,6 +62,24 @@ dist/
 ```
 
 > 现有 `npm run build` 不变，不会修改版本号。根级 `build:bump` 使用 `--concurrency=1` 串行执行；单独用 `turbo run build:bump` 时如需避免重复构建，也建议加 `--concurrency=1`。
+
+## 设备侧一键安装 OPC 插件
+
+从 monorepo 构建后，可以把插件、维护器和能力包一次安装到 `~/.agent-bridge`：
+
+```bash
+# packed：读取根目录 dist/*.tgz
+npm run build:bump
+agent-bridge plugins install opc --yes
+
+# dev：软链源目录，不生成/解包 tgz
+npm run build
+npm run manifest -w @opc/capabilities
+agent-bridge plugins install opc --dev --yes
+```
+
+该命令会写入 `[plugins.opc]` 并完成批准。首次使用仍需先运行一次
+`agent-bridge connect <platformUrl>` 完成设备绑定；之后可以在不连接的情况下安装。
 
 ## 远程仓库
 

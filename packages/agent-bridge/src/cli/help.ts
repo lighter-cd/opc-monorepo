@@ -36,6 +36,10 @@ ${C.bold('agent-bridge')} ${version()} —— 把本机 AI 编码 CLI 接入你�
       服务对象是本机其它程序（IDE 插件 / 脚本 / MCP server / CI），远程平台仍走出站 WebSocket
   agent-bridge logout
       清除本地设备凭证，保留设备身份、平台地址与业务设置
+  agent-bridge plugins install opc [--dev] [--from=<monorepo>] [--yes]
+      一键安装 OPC 插件、opc-maintenance 与 opc-capabilities 并写入批准
+      --dev 使用源目录软链（需已 build；capabilities 还需 manifest），不生成/解包 tgz
+      --from 指定 monorepo 根目录；默认从当前目录与 CLI 位置向上查找
   agent-bridge plugins list|approve|revoke
       本地插件：list 查看；approve <id> 显示风险并绑定包版本/入口 sha256；需 --yes 才写入批准
       revoke <id> 撤销批准；插件以当前用户权限运行，只批准你信任的包

@@ -5,7 +5,29 @@
 ## 安装与批准
 
 开发期该包只以本地目录/本地 tarball 形式使用，**不发布到 npm**。
-插件不会被自动安装或自动启用。设备用户必须：
+插件不会被自动安装或自动启用。
+
+### 一键安装（推荐）
+
+在 opc-monorepo 内（或加 `--from`）执行：
+
+```bash
+# packed：读取 monorepo/dist/*.tgz
+agent-bridge plugins install opc --yes
+
+# dev：软链源目录，不生成/解包 tgz；需先 build，capabilities 还需 manifest
+agent-bridge plugins install opc --dev --yes
+
+# 不在 monorepo 内
+agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+```
+
+该命令会同时安装 `@opc/agent-bridge-plugin-opc`、`opc-maintenance`、`opc-capabilities`，
+写入 `[plugins.opc]`，并完成批准。需要已有绑定配置（先运行一次 `agent-bridge connect <platformUrl>`）。
+
+### 手动安装
+
+设备用户也可以手动执行：
 
 1. 安装本地 tarball 到插件目录：
    ```bash

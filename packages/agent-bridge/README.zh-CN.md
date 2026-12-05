@@ -80,9 +80,11 @@ agent-bridge services list
 agent-bridge services rotate svc_9f1c2a --grace-hours=24   # 轮换：旧令牌宽限 24h
 agent-bridge services revoke svc_9f1c2a
 
-# 本地插件：先阅读包名/版本/入口/sha256 与风险警告，再用 --yes 批准
+# 本地插件：一步安装并批准 OPC 插件包
+agent-bridge plugins install opc --yes
+agent-bridge plugins install opc --dev --yes   # dev：软链源目录，不生成 tgz
 agent-bridge plugins list
-agent-bridge plugins approve opc --yes
+agent-bridge plugins approve opc --yes         # 其他插件仍走手动批准
 agent-bridge plugins revoke opc
 
 # 持久授权账本（1.0）：只有 approval_ledger_enabled = true 时才会写入
@@ -410,6 +412,25 @@ maintainer_dir = "~/.agent-bridge/vendor/opc-maintenance"
 pack_dir = "~/.agent-bridge/packs/opc-capabilities"
 allow_apply_forget = false
 ```
+
+OPC 插件包可以一步安装并批准：把 `@opc/agent-bridge-plugin-opc` 安装到
+`~/.agent-bridge/plugins`，把 `opc-maintenance` 安装到 `~/.agent-bridge/vendor/opc-maintenance`，
+把 `opc-capabilities` 放到 `~/.agent-bridge/packs/opc-capabilities`，写入 `[plugins.opc]` 并绑定批准：
+
+```bash
+agent-bridge plugins install opc --yes
+
+# dev 模式：软链源目录，不打包/解包 tgz；需要先 build，capabilities 还需 manifest
+npm run build
+npm run manifest -w @opc/capabilities
+agent-bridge plugins install opc --dev --yes
+
+# 不在 monorepo 内运行时
+agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+```
+
+需要已有绑定配置（先运行一次 `agent-bridge connect <platformUrl>`）。安装器会替换已有的 OPC 文件，
+但保留其他插件和 `allow_apply_forget` 设置。
 
 插件以独立 Node 子进程运行，拥有当前用户权限，可以读写文件、启动子进程。批准必须显式进行，并绑定
 包版本与入口 sha256：

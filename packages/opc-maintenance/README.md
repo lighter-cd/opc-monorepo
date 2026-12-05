@@ -120,7 +120,14 @@ npm run build -w @opc/agent-bridge-plugin-opc
 npm run package -w @opc/agent-bridge-plugin-opc -- --out=/tmp/opc-plugin
 ```
 
-安装后必须在 agent-bridge 中显式配置并批准：
+安装后必须在 agent-bridge 中显式配置并批准。推荐从 monorepo 一步完成：
+
+```bash
+agent-bridge plugins install opc --yes       # 使用 dist/*.tgz
+agent-bridge plugins install opc --dev --yes # 软链源目录，不生成 tgz
+```
+
+手动方式：
 
 ```bash
 agent-bridge plugins list

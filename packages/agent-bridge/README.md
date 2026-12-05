@@ -95,9 +95,11 @@ agent-bridge services list
 agent-bridge services rotate svc_9f1c2a --grace-hours=24   # rotate: old token stays valid for 24h
 agent-bridge services revoke svc_9f1c2a
 
-# Local plugins: approve only after reading the package/version/entry/sha256 warning
+# Local plugins: install + approve the OPC bundle in one step
+agent-bridge plugins install opc --yes
+agent-bridge plugins install opc --dev --yes   # dev: symlink source packages, no tgz
 agent-bridge plugins list
-agent-bridge plugins approve opc --yes
+agent-bridge plugins approve opc --yes         # manual approval for other plugins
 agent-bridge plugins revoke opc
 
 # Persistent approvals (1.0): only written when approval_ledger_enabled = true
@@ -460,6 +462,27 @@ maintainer_dir = "~/.agent-bridge/vendor/opc-maintenance"
 pack_dir = "~/.agent-bridge/packs/opc-capabilities"
 allow_apply_forget = false
 ```
+
+The OPC bundle can be installed and approved in one step. It installs
+`@opc/agent-bridge-plugin-opc` into `~/.agent-bridge/plugins`, `opc-maintenance` into
+`~/.agent-bridge/vendor/opc-maintenance`, `opc-capabilities` into
+`~/.agent-bridge/packs/opc-capabilities`, writes `[plugins.opc]`, and binds the approval:
+
+```bash
+agent-bridge plugins install opc --yes
+
+# dev mode: symlink source packages instead of packing/extracting tgz.
+# Requires built dist/ and capabilities manifest.
+npm run build
+npm run manifest -w @opc/capabilities
+agent-bridge plugins install opc --dev --yes
+
+# run outside the monorepo
+agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+```
+
+A bound config is required (run `agent-bridge connect <platformUrl>` once). The installer replaces
+existing OPC files but preserves other plugins and `allow_apply_forget`.
 
 Plugins run as separate Node processes with the current user's permissions. They can read/write files
 and start child processes, so approval is explicit and bound to the package version and entry hash:
