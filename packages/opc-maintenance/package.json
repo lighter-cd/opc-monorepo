@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "OPC device maintenance executor: capability pack lifecycle, assistant config, project record deletion",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"

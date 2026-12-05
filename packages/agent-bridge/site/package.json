@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Docs site for Agent Bridge Service (not published to npm; the main package never depends on it)",
+  "license": "MIT",
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/sync-contracts.mjs && node scripts/build.mjs",

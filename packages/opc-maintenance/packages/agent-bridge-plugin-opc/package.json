@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "OPC device maintenance plugin for agent-bridge",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"

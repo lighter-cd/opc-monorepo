@@ -82,6 +82,13 @@ agent-bridge 的完整历史没有导入本仓库（按快照策略），但已�
 
 迁移细节、路径改写和已知注意事项见 [docs/migration-notes.md](docs/migration-notes.md)。
 
+## License
+
+MIT，见 [LICENSE](LICENSE)。
+
+- `packages/agent-bridge` 保留其原有的 MIT 版权声明：[LICENSE](packages/agent-bridge/LICENSE)。
+- `packages/opc-program-agent/vendor/awesome_coding_skills` 等第三方 vendored 目录保留各自原始许可证。
+
 ## 注意
 
 - `packages/agent-bridge/.github/` 下的 CI workflow 在 monorepo 中不会自动生效；根级 CI 需要另行添加 `.github/workflows/`。
