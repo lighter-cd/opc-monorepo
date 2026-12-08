@@ -28,9 +28,12 @@
     "start": "turbo run start",
     "clean": "turbo run clean",
     "bridge": "node packages/agent-bridge/dist/cli.js",
+    "bridge:dev": "tsx packages/agent-bridge/src/cli.ts",
+    "dev:bridge": "tsx watch packages/agent-bridge/src/cli.ts",
     "opc:install": "node packages/agent-bridge/dist/cli.js plugins install opc --yes",
-    "opc:install:dev": "node packages/agent-bridge/dist/cli.js plugins install opc --dev --yes",
+    "opc:install:dev": "tsx packages/agent-bridge/src/cli.ts plugins install opc --dev --yes",
     "opc:list": "node packages/agent-bridge/dist/cli.js plugins list",
+    "opc:list:dev": "tsx packages/agent-bridge/src/cli.ts plugins list",
     "prepare": "husky"
   },
   "devDependencies": {

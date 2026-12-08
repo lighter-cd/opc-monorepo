@@ -40,7 +40,11 @@ npm run build:bump
 ### 3. 首次绑定设备（只需一次）
 
 ```bash
+# 发布/验收模式：运行时直接用已安装的 agent-bridge CLI
 # 另开一个终端；绑定成功后可以 Ctrl+C，安装插件不要求保持连接
+agent-bridge connect http://127.0.0.1:8788
+
+# 如果本机还没有全局安装 agent-bridge-service，用本地 dist 的 fallback：
 npm run bridge -- connect http://127.0.0.1:8788
 ```
 
@@ -48,11 +52,14 @@ npm run bridge -- connect http://127.0.0.1:8788
 
 ```bash
 # packed：从根目录 dist/*.tgz 安装，并通过批准
-npm run opc:install
+agent-bridge plugins install opc --yes
 
 # 查看结果；预期 opc 为“已批准”
-npm run opc:list
+agent-bridge plugins list
 ```
+
+> npm 负责依赖安装与构建；插件安装和运行时都使用 `agent-bridge` CLI。
+> 本机未全局安装时，把 `agent-bridge` 换成 `npm run bridge --`。
 
 这一步会同时安装 `@opc/agent-bridge-plugin-opc`、`opc-maintenance`、`opc-capabilities`，
 写入 `[plugins.opc]`，并绑定插件版本与入口 sha256。
@@ -61,27 +68,37 @@ npm run opc:list
 
 ```bash
 # 插件在进程启动时加载；安装完成后需要重新 connect
-npm run bridge -- connect http://127.0.0.1:8788
+agent-bridge connect http://127.0.0.1:8788
 ```
 
 平台侧确认设备的 `hello.plugins` 包含 `opc` 及其方法后，就可以发起维护请求。
 
-### dev 模式（软链，不打包）
+### dev 模式（源码即时生效）
+
+dev 模式下要把 **agent-bridge 源码** 和 **release CLI** 区分开：
+
+- 不要用 `agent-bridge`：它通常指向 release 的 `dist/cli.js`。
+- 用 `npm run bridge:dev` / `npm run dev:bridge` / `npm run opc:install:dev`，这些脚本通过 `tsx` 直接运行 `packages/agent-bridge/src/cli.ts`。
+- OPC 插件、维护器、能力包仍有运行所需的 `dist` / `manifest`，所以仍要先编译它们；dev 模式不是“完全无 build”。
 
 ```bash
+# 编译 OPC 包（plugin / maintenance / capabilities）
 npm run build
 npm run manifest -w @opc/capabilities
+
+# 用 tsx 运行源码 CLI 完成 dev 安装（软链到源目录，不生成 tgz）
 npm run opc:install:dev
-npm run opc:list
+npm run opc:list:dev
+
+# 长连接开发：tsx watch，修改 agent-bridge src 后自动重启
+npm run dev:bridge -- connect http://127.0.0.1:8788
 ```
 
-dev 模式会把插件和维护器软链到源目录，能力包的 `dist`/`skills` 也指向源目录，不会生成 tgz。
+dev 模式会把插件和维护器软链到源目录，能力包的 `dist`/`skills` 也指向源目录。
 重新 build 后如果插件入口变化，需要重新执行一次安装/批准。
 
-> monorepo 内推荐使用上面的 npm 脚本：它们直接执行本仓库的
-> `packages/agent-bridge/dist/cli.js`，不依赖 PATH 或全局安装。
-> 也可以用 `npm run bridge -- plugins install opc --dev --yes`。
-> 只有在你已经全局安装 `agent-bridge-service` 时，才建议直接写 `agent-bridge ...`。
+> `agent-bridge` 适合发布/验收；`npm run bridge:dev` 适合开发源码。
+> 不建议 `npx agent-bridge`：本地 bin 缺失时可能命中 npm 上同名的其他包。
 
 ## 常用命令
 
@@ -92,11 +109,16 @@ npm run build          # turbo run build（含文档站）
 npm test               # turbo run test
 npm run dev            # turbo run dev（长驻任务）
 
-# 操作本地 agent-bridge CLI（不依赖 PATH）
+# release：优先用 agent-bridge CLI；本机未全局安装时用本地 dist fallback
 npm run bridge -- plugins list
 npm run opc:install
-npm run opc:install:dev
 npm run opc:list
+
+# dev：tsx 运行源码，不经过 release dist
+npm run bridge:dev -- plugins list
+npm run dev:bridge -- connect http://127.0.0.1:8788
+npm run opc:install:dev
+npm run opc:list:dev
 
 # 只操作某个包
 npx turbo run build --filter=opc-hub
@@ -138,21 +160,20 @@ dist/
 从 monorepo 构建后，可以把插件、维护器和能力包一次安装到 `~/.agent-bridge`：
 
 ```bash
-# packed：读取根目录 dist/*.tgz
+# packed：读取根目录 dist/*.tgz，运行时使用 release CLI
 npm run build:bump
-npm run opc:install
+agent-bridge plugins install opc --yes
 
-# dev：软链源目录，不生成/解包 tgz
+# dev：用 tsx 源码 CLI 安装，软链源目录，不生成/解包 tgz
 npm run build
 npm run manifest -w @opc/capabilities
 npm run opc:install:dev
 ```
 
-等价的直接 CLI 调用（需要 `agent-bridge` 在 PATH，或改用 `npm run bridge -- ...`）：
+如果本机没有全局安装 `agent-bridge`，packed 模式可以改用本地 dist：
 
 ```bash
-agent-bridge plugins install opc --yes
-agent-bridge plugins install opc --dev --yes
+npm run bridge -- plugins install opc --yes
 ```
 
 该命令会写入 `[plugins.opc]` 并完成批准。首次使用仍需先运行一次

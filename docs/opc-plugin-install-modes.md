@@ -9,27 +9,42 @@
   - `@opc/maintenance`
   - `@opc/capabilities`
 
-## 0. 在 monorepo 内怎么调用
+## 0. release 与 dev 的调用边界
 
-`agent-bridge` 不是 npm script，而是 `packages/agent-bridge/package.json` 里的 `bin`。
-npm 通常会在根 `node_modules/.bin/agent-bridge` 创建链接，但该链接依赖 `dist/cli.js`；
-如果 `npm install` 时还没 build，本地 bin 链接可能不存在，直接执行 `agent-bridge` 会落到 PATH 里的其他版本。
+`agent-bridge` 是包里的 CLI bin，不是 npm script。两种模式要分开看：
 
-因此在 monorepo 内统一使用根 `package.json` 里的脚本：
+### 发布 / 验收（packed）
+
+- npm 负责依赖安装与构建（`npm install` / `npm run build:bump`）；
+- 插件安装和运行时都直接用 `agent-bridge` CLI，不需要刻意包一层 npm script；
+- 如果本机还没有全局安装 `agent-bridge-service`，可以用本地 `dist` 的 fallback：
+  `npm run bridge -- ...`。
 
 ```bash
-npm run opc:install        # packed
-npm run opc:install:dev    # dev
-npm run opc:list           # 查看插件状态
-npm run bridge -- connect http://127.0.0.1:8788
-npm run bridge -- plugins install opc --dev --yes
+npm run build:bump
+agent-bridge plugins install opc --yes
+agent-bridge plugins list
+agent-bridge connect http://127.0.0.1:8788
 ```
 
-这些脚本直接执行 `node packages/agent-bridge/dist/cli.js`，不依赖 PATH，也不会误用全局安装或 npx 拉下来的同名包。
+### 开发（dev）
 
-> 不建议在 monorepo 内使用 `npx agent-bridge`：本地 bin 缺失时，npx 可能去 npm 上找同名的另一个包。
+`agent-bridge` 通常指向 release 的 `dist/cli.js`，直接用它会跑到旧构建。dev 模式要用 `tsx` 运行源码：
+
+```bash
+# 一次性命令：tsx 运行 src/cli.ts
+npm run bridge:dev -- plugins list
+npm run opc:install:dev
+npm run opc:list:dev
+
+# 长连接开发：tsx watch，改 src 自动重启
+npm run dev:bridge -- connect http://127.0.0.1:8788
+```
+
+> dev 模式仍然需要编译 OPC 插件 / 维护器 / 能力包的运行产物（`dist`、`manifest`），
+> 但 **agent-bridge CLI 本身**不需要 `tsc` 构建，`tsx` 直接读 `src/`。
 >
-> 如果已经全局安装 `agent-bridge-service`，可以继续使用 `agent-bridge ...`。
+> 不建议 `npx agent-bridge`：本地 bin 缺失时，npx 可能去 npm 上找同名的另一个包。
 
 ## 1. 两种模式对比
 
@@ -43,7 +58,7 @@ npm run bridge -- plugins install opc --dev --yes
 | 版本号 | 使用 tgz 文件名里的版本 | 使用源 `package.json` 版本 |
 | 是否 bump 版本 | 需要先跑 `npm run build:bump` | 不 bump |
 | 是否生成 tgz | 是 | 否 |
-| 构建前提 | `npm run build:bump` | `npm run build` + `npm run manifest -w @opc/capabilities` |
+| 构建前提 | `npm run build:bump` | OPC 包：`npm run build` + `npm run manifest -w @opc/capabilities`；agent-bridge CLI 本身用 `tsx` 跑源码，不需要 build |
 | 项目 release 是否自包含 | 是，复制真实文件 | 否，release 里通常保留指向源码的软链/junction |
 | 典型用途 | 部署、验收、离线分发 | 开发调试、快速迭代 |
 
@@ -197,7 +212,7 @@ npm run opc:install:dev
 ### 只查看状态
 
 ```bash
-npm run opc:list
+npm run opc:list:dev
 ```
 
 `plugins list` 会显示 `approved_version`（即使 config 里没有钉死 `version`）。
@@ -237,28 +252,35 @@ npm run build:bump
 ### 不在 monorepo 内怎么安装？
 
 ```bash
-npm run opc:install -- --from /path/to/opc-monorepo
+# release：直接用 agent-bridge CLI
+agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+
+# dev：用 tsx 运行源码 CLI
+npm run bridge:dev -- plugins install opc --dev --from /path/to/opc-monorepo --yes
 ```
 
-`--from` 可以指向 monorepo 根目录；dev 模式同样支持。
+`--from` 可以指向 monorepo 根目录。
 
 ## 7. 命令速查
 
 ```bash
-# packed：构建 + 安装 + 批准
+# packed / release：npm 负责 build，运行时用 CLI
 npm run build:bump
-npm run opc:install
-npm run opc:list
+agent-bridge plugins install opc --yes
+agent-bridge plugins list
+agent-bridge connect http://127.0.0.1:8788
 
-# dev：构建 + 生成清单 + 软链安装 + 批准
+# dev：tsx 运行源码 CLI；OPC 包仍需 build
 npm run build
 npm run manifest -w @opc/capabilities
 npm run opc:install:dev
-npm run opc:list
+npm run opc:list:dev
+npm run dev:bridge -- connect http://127.0.0.1:8788
 
 # 不在 monorepo 内
-npm run opc:install -- --from /path/to/opc-monorepo
+agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+npm run bridge:dev -- plugins install opc --dev --from /path/to/opc-monorepo --yes
 
 # 只查看计划，不产生文件
-npm run bridge -- plugins install opc --dev
+npm run bridge:dev -- plugins install opc --dev
 ```
