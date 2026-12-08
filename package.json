@@ -27,6 +27,10 @@
     "dev": "turbo run dev",
     "start": "turbo run start",
     "clean": "turbo run clean",
+    "bridge": "node packages/agent-bridge/dist/cli.js",
+    "opc:install": "node packages/agent-bridge/dist/cli.js plugins install opc --yes",
+    "opc:install:dev": "node packages/agent-bridge/dist/cli.js plugins install opc --dev --yes",
+    "opc:list": "node packages/agent-bridge/dist/cli.js plugins list",
     "prepare": "husky"
   },
   "devDependencies": {

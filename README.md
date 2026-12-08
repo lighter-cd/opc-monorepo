@@ -41,17 +41,17 @@ npm run build:bump
 
 ```bash
 # 另开一个终端；绑定成功后可以 Ctrl+C，安装插件不要求保持连接
-agent-bridge connect http://127.0.0.1:8788
+npm run bridge -- connect http://127.0.0.1:8788
 ```
 
 ### 4. 一键安装 OPC 插件
 
 ```bash
 # packed：从根目录 dist/*.tgz 安装，并通过批准
-agent-bridge plugins install opc --yes
+npm run opc:install
 
 # 查看结果；预期 opc 为“已批准”
-agent-bridge plugins list
+npm run opc:list
 ```
 
 这一步会同时安装 `@opc/agent-bridge-plugin-opc`、`opc-maintenance`、`opc-capabilities`，
@@ -61,7 +61,7 @@ agent-bridge plugins list
 
 ```bash
 # 插件在进程启动时加载；安装完成后需要重新 connect
-agent-bridge connect http://127.0.0.1:8788
+npm run bridge -- connect http://127.0.0.1:8788
 ```
 
 平台侧确认设备的 `hello.plugins` 包含 `opc` 及其方法后，就可以发起维护请求。
@@ -71,14 +71,17 @@ agent-bridge connect http://127.0.0.1:8788
 ```bash
 npm run build
 npm run manifest -w @opc/capabilities
-agent-bridge plugins install opc --dev --yes
-agent-bridge plugins list
+npm run opc:install:dev
+npm run opc:list
 ```
 
 dev 模式会把插件和维护器软链到源目录，能力包的 `dist`/`skills` 也指向源目录，不会生成 tgz。
 重新 build 后如果插件入口变化，需要重新执行一次安装/批准。
 
-> 如果 `agent-bridge` 不在 PATH，可把命令中的 `agent-bridge` 换成 `npx agent-bridge`。
+> monorepo 内推荐使用上面的 npm 脚本：它们直接执行本仓库的
+> `packages/agent-bridge/dist/cli.js`，不依赖 PATH 或全局安装。
+> 也可以用 `npm run bridge -- plugins install opc --dev --yes`。
+> 只有在你已经全局安装 `agent-bridge-service` 时，才建议直接写 `agent-bridge ...`。
 
 ## 常用命令
 
@@ -88,6 +91,12 @@ npm run typecheck      # turbo run typecheck
 npm run build          # turbo run build（含文档站）
 npm test               # turbo run test
 npm run dev            # turbo run dev（长驻任务）
+
+# 操作本地 agent-bridge CLI（不依赖 PATH）
+npm run bridge -- plugins list
+npm run opc:install
+npm run opc:install:dev
+npm run opc:list
 
 # 只操作某个包
 npx turbo run build --filter=opc-hub
@@ -131,11 +140,18 @@ dist/
 ```bash
 # packed：读取根目录 dist/*.tgz
 npm run build:bump
-agent-bridge plugins install opc --yes
+npm run opc:install
 
 # dev：软链源目录，不生成/解包 tgz
 npm run build
 npm run manifest -w @opc/capabilities
+npm run opc:install:dev
+```
+
+等价的直接 CLI 调用（需要 `agent-bridge` 在 PATH，或改用 `npm run bridge -- ...`）：
+
+```bash
+agent-bridge plugins install opc --yes
 agent-bridge plugins install opc --dev --yes
 ```
 

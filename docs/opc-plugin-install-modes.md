@@ -9,6 +9,28 @@
   - `@opc/maintenance`
   - `@opc/capabilities`
 
+## 0. 在 monorepo 内怎么调用
+
+`agent-bridge` 不是 npm script，而是 `packages/agent-bridge/package.json` 里的 `bin`。
+npm 通常会在根 `node_modules/.bin/agent-bridge` 创建链接，但该链接依赖 `dist/cli.js`；
+如果 `npm install` 时还没 build，本地 bin 链接可能不存在，直接执行 `agent-bridge` 会落到 PATH 里的其他版本。
+
+因此在 monorepo 内统一使用根 `package.json` 里的脚本：
+
+```bash
+npm run opc:install        # packed
+npm run opc:install:dev    # dev
+npm run opc:list           # 查看插件状态
+npm run bridge -- connect http://127.0.0.1:8788
+npm run bridge -- plugins install opc --dev --yes
+```
+
+这些脚本直接执行 `node packages/agent-bridge/dist/cli.js`，不依赖 PATH，也不会误用全局安装或 npx 拉下来的同名包。
+
+> 不建议在 monorepo 内使用 `npx agent-bridge`：本地 bin 缺失时，npx 可能去 npm 上找同名的另一个包。
+>
+> 如果已经全局安装 `agent-bridge-service`，可以继续使用 `agent-bridge ...`。
+
 ## 1. 两种模式对比
 
 | 方面 | 默认（packed） | `--dev` |
@@ -88,7 +110,7 @@ dev 模式不执行 `npm pack`，不会触发 `prepack`。安装器会把 `manif
 ```bash
 npm run build
 npm run manifest -w @opc/capabilities
-agent-bridge plugins install opc --dev --yes
+npm run opc:install:dev
 ```
 
 如果先 install 再跑 manifest，`~/.agent-bridge/packs/opc-capabilities/manifest.json` 里仍是安装时复制的旧清单，后续 `opc-maintain` 仍可能 sha256 不匹配。
@@ -151,7 +173,7 @@ agent-bridge plugins install opc --dev --yes
 
 ```bash
 npm run build
-agent-bridge plugins install opc --dev --yes
+npm run opc:install:dev
 ```
 
 - 维护器代码通过软链立即生效。
@@ -167,7 +189,7 @@ npm run build -w @opc/maintenance
 ```bash
 npm run build
 npm run manifest -w @opc/capabilities
-agent-bridge plugins install opc --dev --yes
+npm run opc:install:dev
 ```
 
 `manifest` 必须重新生成，安装器才会把新的清单副本放到 `~/.agent-bridge/packs/opc-capabilities`。
@@ -175,7 +197,7 @@ agent-bridge plugins install opc --dev --yes
 ### 只查看状态
 
 ```bash
-agent-bridge plugins list
+npm run opc:list
 ```
 
 `plugins list` 会显示 `approved_version`（即使 config 里没有钉死 `version`）。
@@ -191,7 +213,7 @@ agent-bridge plugins list
 批准绑定的是插件入口文件的 sha256。入口变化后，旧批准失效。重新运行：
 
 ```bash
-agent-bridge plugins install opc --dev --yes
+npm run opc:install:dev
 ```
 
 ### 为什么 dev 模式一直报 sha256 不匹配？
@@ -201,7 +223,7 @@ agent-bridge plugins install opc --dev --yes
 ```bash
 npm run build
 npm run manifest -w @opc/capabilities
-agent-bridge plugins install opc --dev --yes
+npm run opc:install:dev
 ```
 
 ### packed 模式提示找不到 tgz？
@@ -215,7 +237,7 @@ npm run build:bump
 ### 不在 monorepo 内怎么安装？
 
 ```bash
-agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+npm run opc:install -- --from /path/to/opc-monorepo
 ```
 
 `--from` 可以指向 monorepo 根目录；dev 模式同样支持。
@@ -225,18 +247,18 @@ agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
 ```bash
 # packed：构建 + 安装 + 批准
 npm run build:bump
-agent-bridge plugins install opc --yes
-agent-bridge plugins list
+npm run opc:install
+npm run opc:list
 
 # dev：构建 + 生成清单 + 软链安装 + 批准
 npm run build
 npm run manifest -w @opc/capabilities
-agent-bridge plugins install opc --dev --yes
-agent-bridge plugins list
+npm run opc:install:dev
+npm run opc:list
 
 # 不在 monorepo 内
-agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
+npm run opc:install -- --from /path/to/opc-monorepo
 
 # 只查看计划，不产生文件
-agent-bridge plugins install opc --dev
+npm run bridge -- plugins install opc --dev
 ```
