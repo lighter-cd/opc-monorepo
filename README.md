@@ -142,6 +142,9 @@ agent-bridge plugins install opc --dev --yes
 该命令会写入 `[plugins.opc]` 并完成批准。首次使用仍需先运行一次
 `agent-bridge connect <platformUrl>` 完成设备绑定；之后可以在不连接的情况下安装。
 
+packed 与 dev 的差异、`npm run manifest` 的作用、dev release 的软链边界，见
+[docs/opc-plugin-install-modes.md](docs/opc-plugin-install-modes.md)。
+
 ## 远程仓库
 
 | remote | URL | 用途 |
