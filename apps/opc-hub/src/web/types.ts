@@ -140,6 +140,7 @@ export interface Overview {
   version: string;
   uptimeSec: number;
   devices: { total: number; online: number; stale: number };
+  projects: { total: number; online: number };
   tasks: {
     running: number;
     queued: number;

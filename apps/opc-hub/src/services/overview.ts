@@ -7,6 +7,7 @@ export interface Overview {
   version: string;
   uptimeSec: number;
   devices: { total: number; online: number; stale: number };
+  projects: { total: number; online: number };
   tasks: {
     running: number;
     queued: number;
@@ -30,6 +31,8 @@ export function buildOverview(options: {
 }): Overview {
   const list = options.devices.list();
   const online = list.filter((device) => device.online);
+  const onlineDeviceIds = new Set(online.map((device) => device.deviceId));
+  const projectList = options.store.listProjects();
   const capacity = online.reduce(
     (acc, device) => {
       acc.running += device.capacity?.running ?? 0;
@@ -56,6 +59,10 @@ export function buildOverview(options: {
       total: list.length,
       online: online.length,
       stale: list.filter((device) => device.stale).length,
+    },
+    projects: {
+      total: projectList.length,
+      online: projectList.filter((project) => onlineDeviceIds.has(project.deviceId)).length,
     },
     tasks: options.store.taskCounts(),
     capacity,

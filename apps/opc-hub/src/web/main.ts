@@ -275,6 +275,14 @@ function renderTopStats(): void {
   topStats.appendChild(
     h(
       'span',
+      { class: `stat-chip ${overview.projects.online > 0 ? 'ok' : ''}` },
+      '在线项目',
+      h('strong', {}, `${overview.projects.online}/${overview.projects.total}`),
+    ),
+  );
+  topStats.appendChild(
+    h(
+      'span',
       { class: `stat-chip ${overview.tasks.running > 0 ? 'ok' : ''}` },
       '运行中',
       h('strong', {}, String(overview.tasks.running)),
@@ -377,7 +385,7 @@ async function renderOverview(): Promise<void> {
       h(
         'div',
         { class: 'titles' },
-        h('div', { class: 'kicker' }, '总览'),
+        h('div', { class: 'kicker' }, '设备'),
         h('h1', {}, '连接中的 Agent Bridge'),
         h(
           'div',
@@ -528,7 +536,7 @@ async function renderDevicePage(
       h(
         'div',
         { class: 'titles' },
-        h('div', { class: 'kicker' }, h('a', { href: '#/' }, '← 总览')),
+        h('div', { class: 'kicker' }, h('a', { href: '#/' }, '← 设备')),
         h('h1', {}, device.hostname || shortId(device.deviceId)),
         h(
           'div',
@@ -1913,6 +1921,7 @@ async function renderProjectsPage(options: { preserveScroll?: boolean } = {}): P
                           try {
                             await api.deleteProject(project.id);
                             notify('项目已删除', 'ok');
+                            void refreshOverviewOnly();
                             await renderProjectsPage();
                           } catch (error) {
                             handleError(error);
@@ -2013,6 +2022,7 @@ async function renderProjectPage(
               try {
                 await api.deleteProject(project.id);
                 notify('项目已删除', 'ok');
+                void refreshOverviewOnly();
                 window.location.hash = '#/projects';
               } catch (error) {
                 handleError(error);
@@ -2197,6 +2207,7 @@ function openProjectModal(project?: Project): void {
     }
     closeModal();
     notify(project ? '项目已更新' : '项目已创建', 'ok');
+    void refreshOverviewOnly();
     const current = route();
     if (current.name === 'projects') {
       await renderProjectsPage({ preserveScroll: true });
@@ -2410,6 +2421,14 @@ function refreshProjectPages(): void {
   }
 }
 
+function scheduleOverviewRefresh(): void {
+  if (overviewRefreshTimer) window.clearTimeout(overviewRefreshTimer);
+  overviewRefreshTimer = window.setTimeout(() => {
+    // 即使不在设备页，顶部统计也应该跟着项目/设备变化更新。
+    void refreshOverviewOnly();
+  }, 800);
+}
+
 function scheduleDeviceRefresh(deviceId: string): void {
   const current = route();
   if (current.name !== 'device' || current.id !== deviceId) return;
@@ -2474,6 +2493,7 @@ function connectSse(): void {
     const deviceId = typeof data['deviceId'] === 'string' ? data['deviceId'] : null;
     if (deviceId) scheduleDeviceRefresh(deviceId);
     refreshProjectPages();
+    scheduleOverviewRefresh();
   });
   source.addEventListener('project.candidates', (event) => {
     const data = parseEventData(event);
@@ -2481,6 +2501,7 @@ function connectSse(): void {
     const deviceId = typeof data['deviceId'] === 'string' ? data['deviceId'] : null;
     if (deviceId) scheduleDeviceRefresh(deviceId);
     refreshProjectPages();
+    scheduleOverviewRefresh();
   });
   source.addEventListener('task', (event) => {
     const data = parseEventData(event);
