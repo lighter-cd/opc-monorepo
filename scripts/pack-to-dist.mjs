@@ -15,10 +15,18 @@ const destination = resolve(repoRoot, 'dist');
 mkdirSync(destination, { recursive: true });
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const result = spawnSync(
-  npm,
-  ['pack', '--ignore-scripts', '--pack-destination', destination],
-  { cwd: process.cwd(), stdio: 'inherit' },
-);
+const npmArgs = ['pack', '--ignore-scripts', '--pack-destination', destination];
+const options = { cwd: process.cwd(), stdio: 'inherit' };
+
+// Windows 上 .cmd 不能直接 spawn；经 cmd.exe /c 执行完整命令行（参数逐个加引号）。
+const quoteWin = (value) => `"${value.replace(/"/g, '""')}"`;
+const result =
+  process.platform === 'win32'
+    ? spawnSync(
+        process.env.ComSpec ?? 'cmd.exe',
+        ['/d', '/s', '/c', [npm, ...npmArgs].map(quoteWin).join(' ')],
+        options,
+      )
+    : spawnSync(npm, npmArgs, options);
 
 process.exit(result.status ?? 1);
