@@ -160,6 +160,12 @@ export async function handleDashboardRoute(
     return true;
   }
 
+  const projectDetailMatch = /^\/api\/projects\/([^/]+)\/detail$/.exec(path);
+  if (projectDetailMatch && projectDetailMatch[1] && method === 'GET') {
+    sendJson(res, 200, deps.projects.detail(projectDetailMatch[1]));
+    return true;
+  }
+
   const projectMatch = /^\/api\/projects\/([^/]+)$/.exec(path);
   if (projectMatch && projectMatch[1] && method === 'GET') {
     sendJson(res, 200, deps.projects.get(projectMatch[1]));

@@ -26,6 +26,7 @@ import type {
   Overview,
   Project,
   ProjectCandidate,
+  ProjectDetail,
   Task,
   TaskDetail,
   TaskEvent,
@@ -198,6 +199,7 @@ function showAuthBanner(message?: string): void {
 type Route =
   | { name: 'overview' }
   | { name: 'projects' }
+  | { name: 'project'; id: string }
   | { name: 'device'; id: string }
   | { name: 'task'; id: string };
 
@@ -205,6 +207,7 @@ function route(): Route {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [kind, id] = raw.split('/');
   if (kind === 'device' && id) return { name: 'device', id: decodeURIComponent(id) };
+  if (kind === 'project' && id) return { name: 'project', id: decodeURIComponent(id) };
   if (kind === 'task' && id) return { name: 'task', id: decodeURIComponent(id) };
   if (kind === 'projects') return { name: 'projects' };
   return { name: 'overview' };
@@ -221,6 +224,11 @@ async function renderRoute(): Promise<void> {
   if (current.name === 'projects') {
     state.taskView = null;
     await renderProjectsPage();
+    return;
+  }
+  if (current.name === 'project') {
+    state.taskView = null;
+    await renderProjectPage(current.id);
     return;
   }
   if (current.name === 'device') {
@@ -243,7 +251,8 @@ function renderChrome(): void {
     link.classList.toggle(
       'active',
       (nav === 'overview' && current.name === 'overview') ||
-        (nav === 'projects' && current.name === 'projects'),
+        (nav === 'projects' &&
+          (current.name === 'projects' || current.name === 'project')),
     );
   });
 }
@@ -1161,7 +1170,11 @@ function projectPanel(device: Device, projects: Project[]): HTMLElement {
             h(
               'tr',
               {},
-              h('td', {}, project.name),
+              h(
+                'td',
+                {},
+                h('a', { href: `#/project/${encodeURIComponent(project.id)}` }, project.name),
+              ),
               h('td', { class: 'mono small' }, project.cwd),
               h('td', { class: 'small' }, project.defaultAgent ?? '—'),
               h('td', { class: 'small muted' }, project.source),
@@ -1753,7 +1766,13 @@ function appendMessage(view: TaskView, payload: Record<string, unknown>): void {
   while (view.messages.childElementCount > 200 && view.messages.firstChild) view.messages.removeChild(view.messages.firstChild);
 }
 
-async function renderProjectsPage(): Promise<void> {
+async function renderProjectsPage(options: { preserveScroll?: boolean } = {}): Promise<void> {
+  const preserveScroll = options.preserveScroll === true;
+  const finish = (page: HTMLElement): void => {
+    const scrollY = preserveScroll ? window.scrollY : 0;
+    content.replaceChildren(page);
+    if (preserveScroll) requestAnimationFrame(() => window.scrollTo(0, scrollY));
+  };
   let projects: Project[] = [];
   try {
     projects = (await api.projects()).projects;
@@ -1789,11 +1808,15 @@ async function renderProjectsPage(): Promise<void> {
           'div',
           { class: 'empty' },
           h('div', { class: 'big' }, '还没有项目'),
-          h('div', {}, '可以在设备详情里“发现项目”，或手动新建。'),
+          h(
+            'div',
+            {},
+            '设备连接后会自动扫描；高置信且存在的项目会自动导入，其余候选可在设备详情中确认。也可以手动新建。',
+          ),
         ),
       ),
     );
-    content.replaceChildren(page);
+    finish(page);
     return;
   }
 
@@ -1819,10 +1842,23 @@ async function renderProjectsPage(): Promise<void> {
             {},
             ...projects.map((project) => {
               const device = deviceById.get(project.deviceId);
+              const projectHref = `#/project/${encodeURIComponent(project.id)}`;
               return h(
                 'tr',
-                {},
-                h('td', {}, h('div', {}, project.name), project.description ? h('div', { class: 'small muted' }, project.description) : null),
+                {
+                  class: 'clickable',
+                  onclick: (event: Event) => {
+                    const target = event.target;
+                    if (target instanceof Element && target.closest('a,button')) return;
+                    window.location.hash = projectHref;
+                  },
+                },
+                h(
+                  'td',
+                  {},
+                  h('div', {}, h('a', { href: projectHref }, project.name)),
+                  project.description ? h('div', { class: 'small muted' }, project.description) : null,
+                ),
                 h(
                   'td',
                   {},
@@ -1840,7 +1876,7 @@ async function renderProjectsPage(): Promise<void> {
                   {},
                   h(
                     'div',
-                    { class: 'actions' },
+                    { class: 'actions', onclick: (event: Event) => event.stopPropagation() },
                     h(
                       'button',
                       {
@@ -1886,9 +1922,211 @@ async function renderProjectsPage(): Promise<void> {
       ),
     ),
   );
-  content.replaceChildren(page);
+  finish(page);
 }
 
+async function renderProjectPage(
+  projectId: string,
+  options: { preserveScroll?: boolean } = {},
+): Promise<void> {
+  const preserveScroll = options.preserveScroll === true;
+  if (!preserveScroll) {
+    content.replaceChildren(h('div', { class: 'skeleton' }, h('span', { class: 'spinner' }), '加载项目…'));
+  }
+  let detail: ProjectDetail;
+  try {
+    detail = await api.projectDetail(projectId);
+  } catch (error) {
+    handleError(error);
+    if (preserveScroll) return;
+    content.replaceChildren(
+      h(
+        'div',
+        { class: 'page' },
+        h('div', { class: 'panel' }, h('div', { class: 'empty' }, '项目不存在或已被删除')),
+      ),
+    );
+    return;
+  }
+  const scrollY = preserveScroll ? window.scrollY : 0;
+  const { project, device, tasks } = detail;
+  const page = h('div', { class: 'page' });
+  const deviceHref = device
+    ? `#/device/${encodeURIComponent(device.deviceId)}`
+    : '#/projects';
+  const deviceLabel = device?.hostname || shortId(project.deviceId);
+
+  page.appendChild(
+    h(
+      'div',
+      { class: 'page-head' },
+      h(
+        'div',
+        { class: 'titles' },
+        h('div', { class: 'kicker' }, h('a', { href: '#/projects' }, '← 项目管理')),
+        h('h1', {}, project.name),
+        h('div', { class: 'sub' }, `${deviceLabel} · ${project.cwd}`),
+      ),
+      h(
+        'div',
+        { class: 'actions' },
+        h(
+          'button',
+          {
+            class: 'btn primary',
+            type: 'button',
+            disabled: !device?.online || !device || device.agents.length === 0,
+            onclick: () => {
+              if (!device) return;
+              openDispatchModal(device, {
+                cwd: project.cwd,
+                ...(project.defaultAgent ? { agentType: project.defaultAgent } : {}),
+              });
+            },
+          },
+          '下发任务',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost',
+            type: 'button',
+            onclick: () => openProjectModal(project),
+          },
+          '编辑',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn danger',
+            type: 'button',
+            onclick: async () => {
+              if (!window.confirm(`删除项目 ${project.name}？`)) return;
+              try {
+                await api.deleteProject(project.id);
+                notify('项目已删除', 'ok');
+                window.location.hash = '#/projects';
+              } catch (error) {
+                handleError(error);
+              }
+            },
+          },
+          '删除',
+        ),
+      ),
+    ),
+  );
+
+  page.appendChild(
+    h(
+      'div',
+      { class: 'grid cols-4' },
+      statCard(
+        '设备状态',
+        device ? (device.online ? '在线' : '离线') : '设备不存在',
+        device?.online ? 'ok' : 'warn',
+        device ? `${device.hostname} · ${platformLabel(device.platform)}` : '项目关联的设备记录不存在',
+      ),
+      statCard('最近任务', String(tasks.length), '', '按 cwd 过滤，最多 50 条'),
+      statCard(
+        '最后使用',
+        project.lastSeenAt ? relative(project.lastSeenAt) : '—',
+        '',
+        '来自设备扫描或任务记录',
+      ),
+      statCard('来源', project.source, '', `更新于 ${relative(project.updatedAt)}`),
+    ),
+  );
+
+  page.appendChild(
+    h(
+      'div',
+      { class: 'panel' },
+      h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '项目信息')),
+      h(
+        'div',
+        { class: 'panel-body' },
+        h(
+          'div',
+          { class: 'kv-grid' },
+          kv('项目 ID', project.id),
+          h(
+            'div',
+            { class: 'kv-item' },
+            h('div', { class: 'k' }, '所属设备'),
+            h(
+              'div',
+              { class: 'v' },
+              device
+                ? h('a', { href: deviceHref }, device.hostname || shortId(device.deviceId))
+                : h('span', { class: 'muted' }, shortId(project.deviceId)),
+            ),
+          ),
+          kv('cwd', project.cwd),
+          kv('默认 Agent', project.defaultAgent ?? '—'),
+          kv('创建', relative(project.createdAt)),
+          kv('更新', relative(project.updatedAt)),
+        ),
+        project.description
+          ? h('div', { class: 'notice', style: { marginTop: '12px' } }, project.description)
+          : null,
+      ),
+    ),
+  );
+
+  page.appendChild(
+    h(
+      'div',
+      { class: 'panel' },
+      h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '所属设备')),
+      h(
+        'div',
+        { class: 'panel-body' },
+        device
+          ? h(
+              'div',
+              { class: 'kv-grid' },
+              h(
+                'div',
+                { class: 'kv-item' },
+                h('div', { class: 'k' }, '状态'),
+                h(
+                  'div',
+                  { class: 'v' },
+                  badge(device.online ? '在线' : '离线', device.online ? 'success' : 'offline'),
+                ),
+              ),
+              kv('主机', device.hostname),
+              kv('平台', platformLabel(device.platform)),
+              kv('Bridge', device.cliVersion),
+              kv('最后心跳', relative(device.lastSeenAt)),
+              kv('Agent', `${device.agents.filter((agent) => agent.status === 'ready').length}/${device.agents.length} 可用`),
+              h('div', { class: 'kv-item' }, h('div', { class: 'k' }, '详情'), h('div', { class: 'v' }, h('a', { href: deviceHref }, '设备详情 →'))),
+            )
+          : h('div', { class: 'empty' }, '项目关联的设备不存在'),
+      ),
+    ),
+  );
+
+  page.appendChild(
+    h(
+      'div',
+      { class: 'panel' },
+      h(
+        'div',
+        { class: 'panel-head' },
+        h('span', { class: 'title' }, '最近任务'),
+        h('span', { class: 'hint' }, '同一设备 + 同一 cwd'),
+      ),
+      tasks.length === 0
+        ? h('div', { class: 'empty' }, '这个项目还没有任务')
+        : h('div', { class: 'table-wrap' }, taskTable(tasks, false)),
+    ),
+  );
+
+  content.replaceChildren(page);
+  if (preserveScroll) requestAnimationFrame(() => window.scrollTo(0, scrollY));
+}
 
 function openProjectModal(project?: Project): void {
   const devices = state.devices;
@@ -1951,8 +2189,14 @@ function openProjectModal(project?: Project): void {
     }
     closeModal();
     notify(project ? '项目已更新' : '项目已创建', 'ok');
-    if (route().name === 'projects') await renderProjectsPage();
-    else await refreshAll(true);
+    const current = route();
+    if (current.name === 'projects') {
+      await renderProjectsPage({ preserveScroll: true });
+    } else if (current.name === 'project') {
+      await renderProjectPage(current.id, { preserveScroll: true });
+    } else {
+      await refreshAll(true);
+    }
   });
 }
 
@@ -2147,6 +2391,17 @@ function closeModal(): void {
 
 /* --------------------------------- SSE --------------------------------- */
 
+function refreshProjectPages(): void {
+  const current = route();
+  if (current.name === 'projects') {
+    void renderProjectsPage({ preserveScroll: true });
+    return;
+  }
+  if (current.name === 'project') {
+    void renderProjectPage(current.id, { preserveScroll: true });
+  }
+}
+
 function scheduleDeviceRefresh(deviceId: string): void {
   const current = route();
   if (current.name !== 'device' || current.id !== deviceId) return;
@@ -2210,12 +2465,14 @@ function connectSse(): void {
     if (!data) return;
     const deviceId = typeof data['deviceId'] === 'string' ? data['deviceId'] : null;
     if (deviceId) scheduleDeviceRefresh(deviceId);
+    refreshProjectPages();
   });
   source.addEventListener('project.candidates', (event) => {
     const data = parseEventData(event);
     if (!data) return;
     const deviceId = typeof data['deviceId'] === 'string' ? data['deviceId'] : null;
     if (deviceId) scheduleDeviceRefresh(deviceId);
+    refreshProjectPages();
   });
   source.addEventListener('task', (event) => {
     const data = parseEventData(event);

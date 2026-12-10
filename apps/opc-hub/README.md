@@ -16,6 +16,7 @@ Agent Bridge 的**平台侧**实现：接收设备绑定、维持出站 WebSocke
 - **WebSocket 通道**：Bearer 鉴权、hello 校验、15s 心跳感知、45s/120s 离线判定、单设备连接替换
 - **实时看板**：在线/心跳状态、容量水位与走势、Agent 清单、连接历史、任务列表
 - **任务视图**：状态/phase、步骤流、stdout/stderr 实时日志、最终回答、diff、交互记录
+- **项目视图**：设备连接后自动扫描项目与能力状态；项目管理列表可点入项目详情（cwd / 设备 / 最近任务）
 - **操作**：下发任务、取消任务、重新扫描、Ping、`get_task` 补取历史
 - **可靠性**：终态粘滞、`eventSeq` 去重、重连自动补洞、平台看门狗标记失联
 - **可观测**：SSE 实时推送、`/metrics` Prometheus 文本、结构化日志（不记录令牌）
@@ -113,6 +114,7 @@ npm start
 | `OFFLINE_KILL_MS` | `120000` | 超过该时长强制断开 |
 | `TASK_SILENT_LOST_MS` | `600000` | 任务静默且设备离线时标记失联 |
 | `MAX_EVENTS_PER_TASK` | `20000` | 每任务保留事件数 |
+| `AUTO_SCAN_ON_CONNECT` | `true` | 设备 hello 后自动请求 `capabilities.status` / `projects.scan` |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `CAPABILITY_REPO_URL` | 空 | 设备能力层私有 Git 仓库 |
 | `CAPABILITY_REF` | `main` | 默认 Git ref/tag |
@@ -178,6 +180,21 @@ OPC_CHROME_LIBS_DIR=/tmp/opc-chrome-libs npm run setup:chromium
 
 项目是平台侧概念；`run_task` 仍然只接收 `cwd`，协议没有项目实体。历史项目候选数据仍可查看和导入。
 
+### 连接后自动扫描
+
+设备 hello 成功后，hub 会主动触发两个只读方法：
+
+- `capabilities.status`：结果写入 `device_capabilities`，刷新设备详情里的能力层状态
+- `projects.scan`：结果写入 `project_candidates`；其中 **存在且高置信** 的项目会自动导入为
+  `projects`（来源 `auto-scan`），其余候选保留在设备详情页人工确认
+
+它由 hub 发起，而不是插件主动上报：`plugin` 是 request/response 协议，hub 负责落库、去重、
+限流、重试和审批。自动扫描同一设备 60s 内最多触发一次；设置
+`AUTO_SCAN_ON_CONNECT=false` 可关闭。
+
+项目管理页的每一行都可以点击进入项目详情，展示所属设备、cwd、默认 Agent、最近任务，
+并支持下发任务、编辑和删除。
+
 ## 端点
 
 ### 绑定（bridge 调用）
@@ -223,6 +240,7 @@ OPC_CHROME_LIBS_DIR=/tmp/opc-chrome-libs npm run setup:chromium
 | POST | `/api/maintenance/:id/retry` | 重试已结束的维护请求 |
 | GET | `/api/devices/:id/project-candidates` | 项目候选列表 |
 | GET/POST | `/api/projects` | 项目列表 / 新建 |
+| GET | `/api/projects/:id/detail` | 项目详情 + 所属设备 + 同 cwd 最近任务 |
 | PATCH/DELETE | `/api/projects/:id` | 编辑 / 删除 |
 | POST | `/api/projects/import` | 从候选导入 |
 

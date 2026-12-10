@@ -266,6 +266,14 @@ export class WsGateway implements DownstreamSender {
             capabilities: hello.capabilities?.length ?? 0,
           });
           if (!before.online) this.tasks.noteReconnect(deviceId);
+          try {
+            this.maintenance.autoScanOnConnect(deviceId);
+          } catch (error) {
+            log('warn', '自动扫描触发失败', {
+              deviceId,
+              error: (error as Error).message,
+            });
+          }
         } catch (error) {
           log('error', 'hello 处理失败', { deviceId, error: (error as Error).message });
           this.reject(ws, 1011, 'hello_processing_failed');

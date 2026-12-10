@@ -30,8 +30,8 @@ interface MaintenanceRequest {
   errorMessage: string | null;
 }
 
-async function setup(methods: string[] = ['projects.scan']) {
-  const app = await startTestApp();
+async function setup(methods: string[] = ['projects.scan'], autoScanOnConnect = false) {
+  const app = await startTestApp({ autoScanOnConnect });
   apps.push(app);
   const device = await bindDevice(app.url, { deviceId: newDeviceId('a'), hostname: 'maint-host' });
   const bridge = await connectFakeBridge(app.url, device);
@@ -75,6 +75,110 @@ async function getRequest(app: TestApp, id: string): Promise<MaintenanceRequest>
 }
 
 describe('maintenance plugin entry', () => {
+  it('auto scans capability status and projects after hello', async () => {
+    const { app, deviceId, bridge } = await setup(
+      ['capabilities.status', 'projects.scan'],
+      true,
+    );
+
+    const commands = [await bridge.waitFor('plugin'), await bridge.waitFor('plugin')];
+    const statusCommand = commands.find(
+      (command) => command['pluginMethod'] === 'capabilities.status',
+    );
+    const scanCommand = commands.find(
+      (command) => command['pluginMethod'] === 'projects.scan',
+    );
+    expect(statusCommand).toBeTruthy();
+    expect(scanCommand).toBeTruthy();
+
+    bridge.send({
+      type: 'plugin_result',
+      plugin: 'opc',
+      pluginVersion: 1,
+      pluginMethod: 'capabilities.status',
+      requestId: String(statusCommand?.['requestId']),
+      ok: true,
+      result: {
+        ok: true,
+        problems: [],
+        installed: {
+          version: '0.2.1',
+          release: '0.2.1',
+          ref: 'dev',
+          commit: 'dev',
+          installedAt: new Date().toISOString(),
+          targets: { cli: true, assistants: { opencode: {} } },
+        },
+      },
+    });
+    bridge.send({
+      type: 'plugin_result',
+      plugin: 'opc',
+      pluginVersion: 1,
+      pluginMethod: 'projects.scan',
+      requestId: String(scanCommand?.['requestId']),
+      ok: true,
+      result: {
+        kind: 'scan',
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        home: '/home/test',
+        roots: ['/tmp'],
+        projects: [
+          {
+            path: '/tmp/auto-project',
+            name: 'auto-project',
+            exists: true,
+            confidence: 'high',
+            agents: [{ kind: 'opencode' }],
+            evidence: ['test'],
+            lastUsedAt: new Date().toISOString(),
+          },
+        ],
+        sources: [],
+        warnings: [],
+        truncated: false,
+      },
+    });
+
+    await waitFor(async () => {
+      const response = await fetch(`${app.url}/api/devices/${deviceId}`);
+      const body = await json<{
+        capability: { status: string; version: string | null };
+        projects: Array<{ cwd: string; source: string; id: string }>;
+      }>(response);
+      return (
+        body.capability.status === 'installed' &&
+        body.capability.version === '0.2.1' &&
+        body.projects.some((project) => project.cwd === '/tmp/auto-project')
+      );
+    });
+
+    const detailResponse = await fetch(`${app.url}/api/devices/${deviceId}`);
+    const detail = await json<{
+      projects: Array<{ id: string; cwd: string; source: string }>;
+      projectCandidates: Array<{ path: string; imported: boolean }>;
+    }>(detailResponse);
+    const project = detail.projects.find((item) => item.cwd === '/tmp/auto-project');
+    expect(project?.source).toBe('auto-scan');
+    expect(detail.projectCandidates.some((item) => item.path === '/tmp/auto-project')).toBe(true);
+    expect(detail.projectCandidates.find((item) => item.path === '/tmp/auto-project')?.imported).toBe(
+      true,
+    );
+
+    const projectDetailResponse = await fetch(
+      `${app.url}/api/projects/${encodeURIComponent(project?.id ?? '')}/detail`,
+    );
+    const projectDetail = await json<{
+      project: { id: string; cwd: string };
+      device: { deviceId: string };
+      tasks: unknown[];
+    }>(projectDetailResponse);
+    expect(projectDetail.project.id).toBe(project?.id);
+    expect(projectDetail.device.deviceId).toBe(deviceId);
+    expect(Array.isArray(projectDetail.tasks)).toBe(true);
+  });
+
   it('sends an plugin, persists the request and stores the result', async () => {
     const { app, deviceId, bridge } = await setup();
     const { status, request } = await startRequest(app, deviceId, {

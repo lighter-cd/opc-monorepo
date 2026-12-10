@@ -1031,6 +1031,7 @@ export class Store {
 
   listTasks(options: {
     deviceId?: string;
+    cwd?: string;
     status?: string;
     limit?: number;
     before?: string;
@@ -1041,6 +1042,10 @@ export class Store {
     if (options.deviceId) {
       clauses.push('device_id = ?');
       values.push(options.deviceId);
+    }
+    if (options.cwd) {
+      clauses.push('cwd = ?');
+      values.push(options.cwd);
     }
     if (options.status) {
       clauses.push('status = ?');
@@ -1370,6 +1375,11 @@ export class Store {
     this.db
       .prepare('DELETE FROM project_candidates WHERE device_id = ? AND imported = 0')
       .run(deviceId);
+  }
+
+  /** 扫描结果全量重建候选时使用：连已导入标记一起清掉，避免重复行。 */
+  deleteProjectCandidates(deviceId: string): void {
+    this.db.prepare('DELETE FROM project_candidates WHERE device_id = ?').run(deviceId);
   }
 
   insertProjectCandidate(candidate: {

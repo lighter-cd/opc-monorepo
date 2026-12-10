@@ -37,6 +37,23 @@ export class ProjectService {
     return project;
   }
 
+  detail(id: string): {
+    project: ProjectRecord;
+    device: ReturnType<DeviceService['get']>;
+    tasks: ReturnType<Store['listTasks']>;
+  } {
+    const project = this.get(id);
+    return {
+      project,
+      device: this.devices.get(project.deviceId),
+      tasks: this.store.listTasks({
+        deviceId: project.deviceId,
+        cwd: project.cwd,
+        limit: 50,
+      }),
+    };
+  }
+
   create(input: CreateProjectInput): ProjectRecord {
     if (!isDeviceId(input.deviceId)) {
       throw new PublicError(400, PUBLIC_CODES.invalidDeviceId, '设备 ID 非法');
@@ -105,6 +122,7 @@ export class ProjectService {
   importCandidates(
     deviceId: string,
     paths: string[],
+    source = 'session-scan',
   ): { created: ProjectRecord[]; skipped: Array<{ path: string; reason: string }> } {
     if (!isDeviceId(deviceId)) {
       throw new PublicError(400, PUBLIC_CODES.invalidDeviceId, '设备 ID 非法');
@@ -125,7 +143,7 @@ export class ProjectService {
         cwd: candidate.path,
         name: candidate.name,
         ...(candidate.agents[0]?.kind ? { defaultAgent: candidate.agents[0].kind } : {}),
-        source: 'session-scan',
+        source,
       });
       project.lastSeenAt = candidate.lastUsedAt ?? project.lastSeenAt;
       this.store.saveProject(project);

@@ -32,6 +32,8 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     offlineKillMs: 120_000,
     taskSilentLostMs: 600_000,
     maxEventsPerTask: 2_000,
+    // 测试默认关闭自动扫描；需要验证时显式 override 为 true。
+    autoScanOnConnect: false,
     capabilityRepoUrl: 'https://example.invalid/opc-capabilities.git',
     capabilityRef: 'v0.1.0',
     capabilityCommit: 'a'.repeat(40),
@@ -57,7 +59,13 @@ export async function startTestApp(overrides: Partial<Config> = {}): Promise<Tes
   const tasks = new TaskService(store, devices, hub, config);
   const capabilities = new CapabilityService(store);
   const projects = new ProjectService(store, devices);
-  const maintenance = new MaintenanceService(store, devices);
+  const maintenance = new MaintenanceService(
+    store,
+    devices,
+    projects,
+    hub,
+    config.autoScanOnConnect,
+  );
   const ingest = new IngestService(store, devices, tasks, hub);
   const binding = new BindingService(store, config);
   const gateway = new WsGateway(config, store, devices, tasks, ingest, maintenance, hub);

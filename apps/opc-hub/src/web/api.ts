@@ -7,6 +7,7 @@ import type {
   Overview,
   Project,
   ProjectCandidate,
+  ProjectDetail,
   Task,
   TaskDetail,
   TaskEvent,
@@ -146,6 +147,8 @@ export const api = {
       `/api/devices/${encodeURIComponent(deviceId)}/project-candidates`,
     ),
   projects: () => request<{ projects: Project[] }>('/api/projects'),
+  projectDetail: (id: string) =>
+    request<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}/detail`),
   createProject: (input: {
     deviceId: string;
     cwd: string;

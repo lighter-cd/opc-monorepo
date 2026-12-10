@@ -218,6 +218,12 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface ProjectDetail {
+  project: Project;
+  device: Device | null;
+  tasks: Task[];
+}
+
 export interface ProjectCandidate {
   id: number;
   deviceId: string;

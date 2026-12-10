@@ -1,8 +1,12 @@
 import { PUBLIC_CODES, PublicError } from '../errors.js';
+import { log } from '../logger.js';
+import { isRecord } from '../protocol/guards.js';
 import type { PluginCommand, PluginResultMessage } from '../protocol/types.js';
 import { nowIso, type MaintenanceRecord, type Store } from '../store/database.js';
 import { randomId } from '../util/ids.js';
 import type { DeviceService } from './devices.js';
+import type { Hub } from './hub.js';
+import type { ProjectService } from './projects.js';
 import type { DownstreamSender } from './tasks.js';
 
 export interface MaintenanceInput {
@@ -21,6 +25,7 @@ const PLUGIN_VERSION = 1;
 const DEFAULT_TIMEOUT_MS = 300_000;
 const MAX_TIMEOUT_MS = 1_800_000;
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
+const AUTO_SCAN_INTERVAL_MS = 60_000;
 
 interface PendingMaintenance {
   recordId: string;
@@ -135,14 +140,58 @@ function validateParams(method: string, params: Record<string, unknown>): void {
 export class MaintenanceService {
   private sender: DownstreamSender | null = null;
   private readonly pending = new Map<string, PendingMaintenance>();
+  private readonly lastAutoScan = new Map<string, number>();
 
   constructor(
     private readonly store: Store,
     private readonly devices: DeviceService,
+    private readonly projects: ProjectService,
+    private readonly hub: Hub,
+    private readonly autoScanEnabled = true,
   ) {}
 
   setSender(sender: DownstreamSender): void {
     this.sender = sender;
+  }
+
+  /**
+   * hub 在设备 hello 成功后主动触发只读扫描。
+   *
+   * 不由插件主动上报：plugin 是 request/response，hub 需要持久化、去重、限流与错误处理。
+   * 只调用 capabilities.status / projects.scan，不进入审批。
+   */
+  autoScanOnConnect(deviceId: string): void {
+    if (!this.autoScanEnabled) return;
+    const device = this.devices.get(deviceId);
+    if (!device?.online) return;
+    const plugin = device.plugins.find(
+      (item) => item.id === PLUGIN_ID && item.version === PLUGIN_VERSION,
+    );
+    if (!plugin) return;
+    const now = Date.now();
+    if (now - (this.lastAutoScan.get(deviceId) ?? 0) < AUTO_SCAN_INTERVAL_MS) return;
+    this.lastAutoScan.set(deviceId, now);
+
+    const jobs: Array<{ method: string; params: Record<string, unknown> }> = [
+      { method: 'capabilities.status', params: { scope: 'auto' } },
+      { method: 'projects.scan', params: {} },
+    ];
+    for (const job of jobs) {
+      if (!plugin.methods.includes(job.method)) continue;
+      try {
+        this.start(deviceId, {
+          method: job.method,
+          params: job.params,
+          purpose: 'auto-connect',
+          requestedBy: 'opc-hub',
+        });
+      } catch (error) {
+        log('warn', `自动扫描 ${job.method} 未触发`, {
+          deviceId,
+          error: (error as Error).message,
+        });
+      }
+    }
   }
 
   list(deviceId: string, limit = 20): MaintenanceRecord[] {
@@ -278,6 +327,20 @@ export class MaintenanceService {
             errorMessage: message.error?.message ?? '维护请求失败',
           },
     );
+    try {
+      if (message.ok && current.method === 'projects.scan') {
+        this.ingestProjectScan(deviceId, message.result);
+      } else if (message.ok && current.method === 'capabilities.status') {
+        this.updateCapabilityFromStatus(deviceId, message.result);
+      }
+    } catch (error) {
+      // 结果已经落库；派生视图失败不能让 WS 消息处理崩掉。
+      log('warn', '处理维护结果失败', {
+        deviceId,
+        method: current.method,
+        error: (error as Error).message,
+      });
+    }
     if (
       current.method === 'capabilities.install' ||
       current.method === 'capabilities.rollback'
@@ -285,6 +348,153 @@ export class MaintenanceService {
       this.updateCapability(deviceId, current, message);
     }
     return true;
+  }
+
+  /**
+   * projects.scan 结果落库：
+   * - 全量候选写入 project_candidates（保留已导入记录）；
+   * - 只自动导入“存在 + 高置信”的项目，其余留给设备详情页人工确认；
+   * - 通过 SSE 通知设备页 / 项目页刷新。
+   */
+  private ingestProjectScan(deviceId: string, result: unknown): void {
+    if (!isRecord(result) || !Array.isArray(result['projects'])) {
+      log('warn', '忽略字段非法的 projects.scan 结果', { deviceId });
+      return;
+    }
+    const generatedAt =
+      typeof result['generatedAt'] === 'string' ? result['generatedAt'] : nowIso();
+    // 扫描结果代表设备当下的完整视图；全量重建候选，避免重复/过期行。
+    this.store.deleteProjectCandidates(deviceId);
+    const seen = new Set<string>();
+    for (const raw of result['projects'].slice(0, 1000)) {
+      if (!isRecord(raw)) continue;
+      const path = raw['path'];
+      if (
+        typeof path !== 'string' ||
+        path.length === 0 ||
+        seen.has(path) ||
+        (!path.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(path))
+      ) {
+        continue;
+      }
+      seen.add(path);
+      const name =
+        typeof raw['name'] === 'string' && raw['name'].trim().length > 0
+          ? raw['name'].trim().slice(0, 120)
+          : path;
+      const agents = Array.isArray(raw['agents'])
+        ? raw['agents'].flatMap((item) => {
+            if (!isRecord(item) || typeof item['kind'] !== 'string') return [];
+            return [
+              {
+                kind: item['kind'],
+                ...(typeof item['lastUsedAt'] === 'string'
+                  ? { lastUsedAt: item['lastUsedAt'] }
+                  : {}),
+              },
+            ];
+          })
+        : [];
+      this.store.insertProjectCandidate({
+        deviceId,
+        taskId: null,
+        path,
+        name,
+        agents,
+        confidence: typeof raw['confidence'] === 'string' ? raw['confidence'] : null,
+        exists: raw['exists'] === true,
+        lastUsedAt: typeof raw['lastUsedAt'] === 'string' ? raw['lastUsedAt'] : null,
+        createdAt: generatedAt,
+      });
+    }
+
+    let candidates = this.store.listProjectCandidates(deviceId);
+    // 已有项目对应的候选直接标记为已导入，避免重复出现在“待导入”里。
+    const existingPaths = new Set(this.projects.list(deviceId).map((project) => project.cwd));
+    if (existingPaths.size > 0) {
+      this.store.markProjectCandidatesImported(
+        deviceId,
+        candidates
+          .filter((candidate) => existingPaths.has(candidate.path))
+          .map((candidate) => candidate.path),
+      );
+      candidates = this.store.listProjectCandidates(deviceId);
+    }
+    this.hub.publish('project.candidates', { deviceId, count: candidates.length });
+
+    const autoPaths = candidates
+      .filter((candidate) => candidate.exists && candidate.confidence === 'high')
+      .map((candidate) => candidate.path);
+    if (autoPaths.length === 0) return;
+    try {
+      const imported = this.projects.importCandidates(deviceId, autoPaths, 'auto-scan');
+      if (imported.created.length > 0) {
+        this.hub.publish('project.candidates', {
+          deviceId,
+          count: this.store.listProjectCandidates(deviceId).length,
+          created: imported.created.length,
+        });
+      }
+    } catch (error) {
+      log('warn', '自动导入扫描项目失败', { deviceId, error: (error as Error).message });
+    }
+  }
+
+  /** capabilities.status 结果同步到设备能力面板。 */
+  private updateCapabilityFromStatus(deviceId: string, result: unknown): void {
+    if (!isRecord(result)) {
+      log('warn', '忽略字段非法的 capabilities.status 结果', { deviceId });
+      return;
+    }
+    const previous = this.store.getDeviceCapability(deviceId);
+    const installed = isRecord(result['installed']) ? result['installed'] : null;
+    const problems = Array.isArray(result['problems'])
+      ? result['problems'].filter((item): item is string => typeof item === 'string')
+      : [];
+    const now = nowIso();
+    if (!installed) {
+      this.store.saveDeviceCapability({
+        deviceId,
+        release: null,
+        commit: null,
+        ref: null,
+        version: null,
+        targets: {},
+        status: 'missing',
+        installedAt: null,
+        lastDeployTaskId: previous?.lastDeployTaskId ?? null,
+        lastError: problems.length > 0 ? problems.join('; ') : null,
+        updatedAt: now,
+      });
+    } else {
+      const targets = isRecord(installed['targets']) ? installed['targets'] : {};
+      const assistants = isRecord(targets['assistants'])
+        ? Object.keys(targets['assistants'])
+        : [];
+      const release = typeof installed['release'] === 'string' ? installed['release'] : null;
+      const version =
+        typeof installed['version'] === 'string' ? installed['version'] : release;
+      this.store.saveDeviceCapability({
+        deviceId,
+        release,
+        commit: typeof installed['commit'] === 'string' ? installed['commit'] : null,
+        ref: typeof installed['ref'] === 'string' ? installed['ref'] : null,
+        version,
+        targets: { cli: targets['cli'] === true, assistants },
+        status: result['ok'] === false ? 'outdated' : 'installed',
+        installedAt:
+          typeof installed['installedAt'] === 'string'
+            ? installed['installedAt']
+            : previous?.installedAt ?? null,
+        lastDeployTaskId: previous?.lastDeployTaskId ?? null,
+        lastError: problems.length > 0 ? problems.join('; ') : null,
+        updatedAt: now,
+      });
+    }
+    this.hub.publish('capability', {
+      deviceId,
+      capability: this.store.getDeviceCapability(deviceId),
+    });
   }
 
   cancelDevice(deviceId: string, reason: string): void {

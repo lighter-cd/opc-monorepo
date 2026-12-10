@@ -34,6 +34,14 @@ function intEnv(name: string, fallback: number): number {
   return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : fallback;
 }
 
+function boolEnv(name: string, fallback: boolean): boolean {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (!raw) return fallback;
+  if (['1', 'true', 'yes', 'on'].includes(raw)) return true;
+  if (['0', 'false', 'no', 'off'].includes(raw)) return false;
+  return fallback;
+}
+
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
 }
@@ -50,6 +58,8 @@ export interface Config {
   offlineKillMs: number;
   taskSilentLostMs: number;
   maxEventsPerTask: number;
+  /** hello 成功后自动请求 capabilities.status + projects.scan。 */
+  autoScanOnConnect: boolean;
   capabilityRepoUrl: string;
   capabilityRef: string;
   capabilityCommit: string;
@@ -76,6 +86,7 @@ export function loadConfig(): Config {
     offlineKillMs: intEnv('OFFLINE_KILL_MS', 120_000),
     taskSilentLostMs: intEnv('TASK_SILENT_LOST_MS', 10 * 60_000),
     maxEventsPerTask: intEnv('MAX_EVENTS_PER_TASK', 20_000),
+    autoScanOnConnect: boolEnv('AUTO_SCAN_ON_CONNECT', true),
     capabilityRepoUrl: process.env['CAPABILITY_REPO_URL'] || '',
     capabilityRef: process.env['CAPABILITY_REF'] || 'main',
     capabilityCommit: process.env['CAPABILITY_COMMIT'] || '',
