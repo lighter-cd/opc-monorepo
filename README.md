@@ -72,8 +72,8 @@ agent-bridge connect http://127.0.0.1:8788
 ```
 
 平台侧确认设备的 `hello.plugins` 包含 `opc` 及其方法后，就可以发起维护请求。
-设备 hello 成功后 hub 会自动请求 `capabilities.status` 和 `projects.scan`；高置信且存在的项目会自动导入，
-项目管理页可以点击项目进入详情。
+设备 hello 成功后 hub 会自动请求 `capabilities.status` 和 `projects.scan`；路径存在的项目会自动导入，
+路径已不存在的旧记录只保留为候选。项目管理页可以点击项目进入详情。
 
 ### dev 模式（源码即时生效）
 

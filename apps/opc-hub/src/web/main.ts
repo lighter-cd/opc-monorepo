@@ -1811,7 +1811,7 @@ async function renderProjectsPage(options: { preserveScroll?: boolean } = {}): P
           h(
             'div',
             {},
-            '设备连接后会自动扫描；高置信且存在的项目会自动导入，其余候选可在设备详情中确认。也可以手动新建。',
+            '设备连接后会自动扫描；路径存在的项目会自动导入，路径已不存在的旧记录保留为候选。也可以手动新建。',
           ),
         ),
       ),

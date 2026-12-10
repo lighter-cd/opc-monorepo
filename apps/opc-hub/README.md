@@ -185,8 +185,8 @@ OPC_CHROME_LIBS_DIR=/tmp/opc-chrome-libs npm run setup:chromium
 设备 hello 成功后，hub 会主动触发两个只读方法：
 
 - `capabilities.status`：结果写入 `device_capabilities`，刷新设备详情里的能力层状态
-- `projects.scan`：结果写入 `project_candidates`；其中 **存在且高置信** 的项目会自动导入为
-  `projects`（来源 `auto-scan`），其余候选保留在设备详情页人工确认
+- `projects.scan`：结果写入 `project_candidates`；其中 **路径存在** 的项目会自动导入为
+  `projects`（来源 `auto-scan`），路径已不存在的旧记录只保留为候选，供设备详情页确认
 
 它由 hub 发起，而不是插件主动上报：`plugin` 是 request/response 协议，hub 负责落库、去重、
 限流、重试和审批。自动扫描同一设备 60s 内最多触发一次；设置

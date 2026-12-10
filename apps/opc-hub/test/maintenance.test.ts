@@ -134,6 +134,24 @@ describe('maintenance plugin entry', () => {
             evidence: ['test'],
             lastUsedAt: new Date().toISOString(),
           },
+          {
+            path: '/tmp/medium-project',
+            name: 'medium-project',
+            exists: true,
+            confidence: 'medium',
+            agents: [{ kind: 'codebuddy' }],
+            evidence: ['test'],
+            lastUsedAt: new Date().toISOString(),
+          },
+          {
+            path: '/tmp/gone-project',
+            name: 'gone-project',
+            exists: false,
+            confidence: 'low',
+            agents: [{ kind: 'opencode' }],
+            evidence: ['test'],
+            lastUsedAt: new Date().toISOString(),
+          },
         ],
         sources: [],
         warnings: [],
@@ -150,7 +168,8 @@ describe('maintenance plugin entry', () => {
       return (
         body.capability.status === 'installed' &&
         body.capability.version === '0.2.1' &&
-        body.projects.some((project) => project.cwd === '/tmp/auto-project')
+        body.projects.some((project) => project.cwd === '/tmp/auto-project') &&
+        body.projects.some((project) => project.cwd === '/tmp/medium-project')
       );
     });
 
@@ -161,9 +180,17 @@ describe('maintenance plugin entry', () => {
     }>(detailResponse);
     const project = detail.projects.find((item) => item.cwd === '/tmp/auto-project');
     expect(project?.source).toBe('auto-scan');
+    expect(detail.projects.some((item) => item.cwd === '/tmp/medium-project')).toBe(true);
+    expect(detail.projects.some((item) => item.cwd === '/tmp/gone-project')).toBe(false);
     expect(detail.projectCandidates.some((item) => item.path === '/tmp/auto-project')).toBe(true);
     expect(detail.projectCandidates.find((item) => item.path === '/tmp/auto-project')?.imported).toBe(
       true,
+    );
+    expect(detail.projectCandidates.find((item) => item.path === '/tmp/medium-project')?.imported).toBe(
+      true,
+    );
+    expect(detail.projectCandidates.find((item) => item.path === '/tmp/gone-project')?.imported).toBe(
+      false,
     );
 
     const projectDetailResponse = await fetch(

@@ -352,8 +352,8 @@ export class MaintenanceService {
 
   /**
    * projects.scan 结果落库：
-   * - 全量候选写入 project_candidates（保留已导入记录）；
-   * - 只自动导入“存在 + 高置信”的项目，其余留给设备详情页人工确认；
+   * - 全量候选写入 project_candidates；
+   * - 路径存在的项目自动导入 projects；路径已不存在的旧记录只保留为候选；
    * - 通过 SSE 通知设备页 / 项目页刷新。
    */
   private ingestProjectScan(deviceId: string, result: unknown): void {
@@ -423,7 +423,7 @@ export class MaintenanceService {
     this.hub.publish('project.candidates', { deviceId, count: candidates.length });
 
     const autoPaths = candidates
-      .filter((candidate) => candidate.exists && candidate.confidence === 'high')
+      .filter((candidate) => candidate.exists)
       .map((candidate) => candidate.path);
     if (autoPaths.length === 0) return;
     try {
