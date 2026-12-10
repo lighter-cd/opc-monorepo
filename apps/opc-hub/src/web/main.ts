@@ -1068,6 +1068,13 @@ function capabilityPanel(device: Device, detail: DeviceDetail): HTMLElement {
   );
 }
 
+function confidenceBadge(value: string | null): HTMLElement {
+  if (value === 'high') return badge('高', 'success');
+  if (value === 'medium') return badge('中', 'queued');
+  if (value === 'low') return badge('低', 'offline');
+  return h('span', { class: 'muted' }, value ?? '—');
+}
+
 function candidatePanel(device: Device, candidates: ProjectCandidate[]): HTMLElement {
   const checkboxes: HTMLInputElement[] = [];
   const rows = candidates.map((candidate) => {
@@ -1092,6 +1099,7 @@ function candidatePanel(device: Device, candidates: ProjectCandidate[]): HTMLEle
         ),
       ),
       h('td', {}, badge(candidate.exists ? '存在' : '路径缺失', candidate.exists ? 'success' : 'offline')),
+      h('td', {}, confidenceBadge(candidate.confidence)),
       h('td', { class: 'small muted nowrap' }, candidate.lastUsedAt ? relative(candidate.lastUsedAt) : '—'),
       h('td', {}, candidate.imported ? badge('已导入', 'success') : ''),
     );
@@ -1103,7 +1111,7 @@ function candidatePanel(device: Device, candidates: ProjectCandidate[]): HTMLEle
       'div',
       { class: 'panel-head' },
       h('span', { class: 'title' }, '项目候选'),
-      h('span', { class: 'hint' }, '来自编程助手会话元数据，导入前请确认路径'),
+      h('span', { class: 'hint' }, '置信度仅作参考；导入以路径是否存在为准'),
     ),
     h(
       'div',
@@ -1111,7 +1119,7 @@ function candidatePanel(device: Device, candidates: ProjectCandidate[]): HTMLEle
       h(
         'table',
         {},
-        h('thead', {}, h('tr', {}, h('th', {}, '选择'), h('th', {}, '路径'), h('th', {}, '状态'), h('th', {}, '最后使用'), h('th', {}, ''))),
+        h('thead', {}, h('tr', {}, h('th', {}, '选择'), h('th', {}, '路径'), h('th', {}, '状态'), h('th', {}, '置信度'), h('th', {}, '最后使用'), h('th', {}, ''))),
         h('tbody', {}, ...rows),
       ),
     ),
