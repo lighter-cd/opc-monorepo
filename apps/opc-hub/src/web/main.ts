@@ -486,20 +486,28 @@ function capacityBar(capacity: Capacity): HTMLElement {
 
 /* -------------------------------- device -------------------------------- */
 
-async function renderDevicePage(deviceId: string): Promise<void> {
+async function renderDevicePage(
+  deviceId: string,
+  options: { preserveScroll?: boolean } = {},
+): Promise<void> {
   const seq = ++state.deviceRequestSeq;
-  content.replaceChildren(h('div', { class: 'skeleton' }, h('span', { class: 'spinner' }), '加载设备…'));
+  const preserveScroll = options.preserveScroll === true;
+  if (!preserveScroll) {
+    content.replaceChildren(h('div', { class: 'skeleton' }, h('span', { class: 'spinner' }), '加载设备…'));
+  }
   let detail: DeviceDetail;
   try {
     detail = await api.device(deviceId);
   } catch (error) {
     handleError(error);
+    if (preserveScroll) return;
     content.replaceChildren(
       h('div', { class: 'page' }, h('div', { class: 'panel' }, h('div', { class: 'empty' }, '设备不存在或已下线'))),
     );
     return;
   }
   if (seq !== state.deviceRequestSeq) return;
+  const scrollY = preserveScroll ? window.scrollY : 0;
   const device = detail.device;
   const view = deviceState(device);
   const page = h('div', { class: 'page' });
@@ -689,6 +697,9 @@ async function renderDevicePage(deviceId: string): Promise<void> {
   );
 
   content.replaceChildren(page);
+  if (preserveScroll) {
+    requestAnimationFrame(() => window.scrollTo(0, scrollY));
+  }
 }
 
 function maintenancePanel(device: Device, requests: MaintenanceRequest[]): HTMLElement {
@@ -697,7 +708,7 @@ function maintenancePanel(device: Device, requests: MaintenanceRequest[]): HTMLE
   const awaiting = requests.filter((item) => item.status === 'awaiting_approval').length;
   const pending = requests.filter((item) => item.status === 'pending').length;
   const refresh = (): void => {
-    void renderDevicePage(device.deviceId);
+    void renderDevicePage(device.deviceId, { preserveScroll: true });
   };
 
   const submit = async (
@@ -1114,7 +1125,7 @@ function candidatePanel(device: Device, candidates: ProjectCandidate[]): HTMLEle
             try {
               const result = await api.importProjects(device.deviceId, paths);
               notify(`已导入 ${result.created.length} 个项目`, 'ok');
-              await renderDevicePage(device.deviceId);
+              await renderDevicePage(device.deviceId, { preserveScroll: true });
             } catch (error) {
               handleError(error);
             }
@@ -2142,7 +2153,9 @@ function scheduleDeviceRefresh(deviceId: string): void {
   if (deviceRefreshTimer) window.clearTimeout(deviceRefreshTimer);
   deviceRefreshTimer = window.setTimeout(() => {
     const now = route();
-    if (now.name === 'device' && now.id === deviceId) void renderDevicePage(deviceId);
+    if (now.name === 'device' && now.id === deviceId) {
+      void renderDevicePage(deviceId, { preserveScroll: true });
+    }
   }, 600);
 }
 
