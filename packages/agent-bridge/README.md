@@ -247,6 +247,10 @@ verified full mapping, or CodeBuddy runs without `external_sandbox = true`, the 
 | `minimax-code` | `--permission full` | headless, ACP | ACP session |
 | `trae-cli` | `--yolo` | headless, ACP | ACP session |
 
+Per-agent interaction capability (permission/form), including channels that are internal and not selectable by the
+platform, is documented in
+[`site/src/content/docs/zh-cn/concepts/execution-channels.md`](site/src/content/docs/zh-cn/concepts/execution-channels.md).
+
 ACP mode is always `default` (it uses native permission prompts instead of a bypass flag), so a `full` request
 is either served by headless or rejected — never silently downgraded. agy uses a dedicated full template that
 places the flag before `-p`, keeping the prompt as the final argv item. Full conversations use managed headless

@@ -1,0 +1,13 @@
+<?php
+/**
+ * ThinkPHP 8 Application Configuration (key settings only)
+ */
+return [
+    'app_debug'              => env('APP_DEBUG', false),
+    'show_error_msg'         => env('APP_DEBUG', false),
+    'url_route_on'           => true,
+    'url_route_must'         => false,
+    'route_complete_match'   => false,
+    'default_timezone'       => 'Asia/Shanghai',
+    'session_auto_start'     => true,
+];

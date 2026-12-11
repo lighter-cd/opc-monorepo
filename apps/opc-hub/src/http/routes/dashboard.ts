@@ -166,6 +166,70 @@ export async function handleDashboardRoute(
     return true;
   }
 
+  const projectProfileMatch = /^\/api\/projects\/([^/]+)\/profile$/.exec(path);
+  if (projectProfileMatch && projectProfileMatch[1] && method === 'GET') {
+    const project = deps.projects.get(projectProfileMatch[1]);
+    const profile = await deps.maintenance.invokeReadOnly(project.deviceId, 'projects.profile', {
+      project: project.cwd,
+    });
+    sendJson(res, 200, { project, profile });
+    return true;
+  }
+
+  const projectCapabilitiesMatch = /^\/api\/projects\/([^/]+)\/capabilities$/.exec(path);
+  if (projectCapabilitiesMatch && projectCapabilitiesMatch[1] && method === 'GET') {
+    const project = deps.projects.get(projectCapabilitiesMatch[1]);
+    const status = await deps.maintenance.invokeReadOnly(project.deviceId, 'capabilities.status', {
+      scope: 'project',
+      project: project.cwd,
+    });
+    sendJson(res, 200, { project, status });
+    return true;
+  }
+
+  const projectInstallMatch = /^\/api\/projects\/([^/]+)\/capabilities\/install$/.exec(path);
+  if (projectInstallMatch && projectInstallMatch[1] && method === 'POST') {
+    const project = deps.projects.get(projectInstallMatch[1]);
+    const body = await readJson(req);
+    if (!isRecord(body)) throw new PublicError(400, PUBLIC_CODES.invalidRequest, '请求体必须是对象');
+    const ref = optionalString(body, 'ref', 128) ?? deps.config.capabilityRef;
+    const commit = optionalString(body, 'commit', 40) ?? deps.config.capabilityCommit;
+    if (!ref || !commit) {
+      throw new PublicError(
+        400,
+        PUBLIC_CODES.invalidRequest,
+        '缺少能力包 ref/commit：请配置 CAPABILITY_REF / CAPABILITY_COMMIT，或在请求中提供',
+      );
+    }
+    if (!/^[0-9a-f]{40}$/.test(commit)) {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'commit 必须是 40 位小写十六进制');
+    }
+    const profile = optionalString(body, 'profile', 128);
+    const locale = optionalString(body, 'locale', 16);
+    if (locale !== undefined && locale !== 'zh-cn' && locale !== 'en') {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'locale 必须是 zh-cn 或 en');
+    }
+    const capabilities = optionalStringArray(body, 'capabilities');
+    const targets = optionalString(body, 'targets', 256) ?? 'auto';
+    const request = deps.maintenance.start(project.deviceId, {
+      method: 'capabilities.install',
+      params: {
+        ref,
+        commit,
+        scope: 'project',
+        project: project.cwd,
+        targets,
+        ...(profile ? { profile } : {}),
+        ...(capabilities && capabilities.length > 0 ? { capabilities } : {}),
+        ...(locale ? { locale } : {}),
+      },
+      purpose: 'project-capabilities',
+      requestedBy: 'opc-hub',
+    });
+    sendJson(res, 202, { request });
+    return true;
+  }
+
   const projectMatch = /^\/api\/projects\/([^/]+)$/.exec(path);
   if (projectMatch && projectMatch[1] && method === 'GET') {
     sendJson(res, 200, deps.projects.get(projectMatch[1]));
@@ -421,6 +485,41 @@ export async function handleDashboardRoute(
         : (task.lastEventSeq ?? undefined);
     const requestId = deps.tasks.sync(task.deviceId, task.taskId, afterEventSeq);
     sendJson(res, 202, { ok: true, requestId });
+    return true;
+  }
+
+  const interactionRespondMatch =
+    /^\/api\/tasks\/([^/]+)\/interactions\/([^/]+)\/respond$/.exec(path);
+  if (interactionRespondMatch && interactionRespondMatch[1] && interactionRespondMatch[2] && method === 'POST') {
+    const body = await readJson(req);
+    if (!isRecord(body)) {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, '请求体必须是对象');
+    }
+    const state = body['state'];
+    if (state !== 'accepted' && state !== 'declined' && state !== 'cancelled') {
+      throw new PublicError(
+        400,
+        PUBLIC_CODES.invalidRequest,
+        'state 只能是 accepted/declined/cancelled',
+      );
+    }
+    const rawPayload = body['payload'];
+    if (rawPayload !== undefined && !isRecord(rawPayload)) {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'payload 必须是对象');
+    }
+    const result = deps.tasks.respondInteraction({
+      taskId: interactionRespondMatch[1],
+      requestId: interactionRespondMatch[2],
+      state,
+      ...(isRecord(rawPayload) ? { payload: rawPayload } : {}),
+      ...(optionalString(body, 'responseId', 128)
+        ? { responseId: optionalString(body, 'responseId', 128) as string }
+        : {}),
+      ...(optionalString(body, 'respondedBy', 128)
+        ? { respondedBy: optionalString(body, 'respondedBy', 128) as string }
+        : {}),
+    });
+    sendJson(res, 202, { ok: true, responseId: result.responseId });
     return true;
   }
 

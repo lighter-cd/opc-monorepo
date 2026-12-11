@@ -9,6 +9,7 @@ export const METHOD_SCOPES: Record<string, string> = {
   'capabilities.install': 'device:maintain',
   'capabilities.rollback': 'device:maintain',
   'projects.scan': 'device:read',
+  'projects.profile': 'device:read',
   // dry-run 只读；apply 在 invoke 内要求 device:maintain
   'projects.forget': 'device:read',
 };
@@ -286,7 +287,17 @@ export function createOpcMethods(options: OpcPluginOptions) {
         if (project && !isAbsolute(project)) throw new Error('project 必须是绝对路径');
         args = [entry, 'status', '--json', '--scope', scope, ...(project ? ['--project', project] : [])];
       } else if (method === 'capabilities.install') {
-        assertAllowedKeys(params, ['ref', 'commit', 'scope', 'project', 'targets', 'force']);
+        assertAllowedKeys(params, [
+          'ref',
+          'commit',
+          'scope',
+          'project',
+          'targets',
+          'force',
+          'profile',
+          'capabilities',
+          'locale',
+        ]);
         const ref = requireString(params, 'ref');
         if (ref === 'latest') throw new Error('ref 不允许 latest');
         const commit = requireString(params, 'commit');
@@ -296,6 +307,12 @@ export function createOpcMethods(options: OpcPluginOptions) {
         const project = optionalString(params, 'project');
         if (project && !isAbsolute(project)) throw new Error('project 必须是绝对路径');
         const targets = optionalString(params, 'targets') ?? 'auto';
+        const profile = optionalString(params, 'profile');
+        const capabilities = stringArray(params, 'capabilities');
+        const locale = optionalString(params, 'locale');
+        if (locale && locale !== 'zh-cn' && locale !== 'en') {
+          throw new Error('locale 必须是 zh-cn 或 en');
+        }
         args = [
           entry,
           'install',
@@ -311,6 +328,9 @@ export function createOpcMethods(options: OpcPluginOptions) {
           targets,
           '--jsonl',
           ...(project ? ['--project', project] : []),
+          ...(profile ? ['--profile', profile] : []),
+          ...(capabilities.length > 0 ? ['--capabilities', capabilities.join(',')] : []),
+          ...(locale ? ['--locale', locale] : []),
           ...(optionalBool(params, 'force') ? ['--force'] : []),
         ];
       } else if (method === 'capabilities.rollback') {
@@ -341,6 +361,18 @@ export function createOpcMethods(options: OpcPluginOptions) {
           ...roots.flatMap((root) => ['--roots', root]),
           ...(maxProjects !== undefined ? ['--max-projects', String(maxProjects)] : []),
           ...(scanTimeout !== undefined ? ['--timeout-ms', String(scanTimeout)] : []),
+        ];
+      } else if (method === 'projects.profile') {
+        assertAllowedKeys(params, ['project']);
+        const project = requireString(params, 'project');
+        if (!isAbsolute(project)) throw new Error('project 必须是绝对路径');
+        args = [
+          entry,
+          'profile',
+          '--project',
+          project,
+          ...packArgs,
+          '--json',
         ];
       } else if (method === 'projects.forget') {
         assertAllowedKeys(params, ['paths', 'sources', 'apply', 'backupDir']);

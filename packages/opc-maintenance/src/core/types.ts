@@ -1,3 +1,8 @@
+export interface CapabilityLocaleVariant {
+  path: string;
+  sha256?: string;
+}
+
 export interface CapabilityEntry {
   id: string;
   kind: 'cli' | 'skill' | 'mcp';
@@ -7,6 +12,16 @@ export interface CapabilityEntry {
   sha256?: string;
   targets?: string[];
   tools?: string[];
+  /** skill 的本地化目录；默认 path 视为首选语言。 */
+  locales?: Record<string, CapabilityLocaleVariant>;
+}
+
+export interface CapabilityProfile {
+  title?: string;
+  description?: string;
+  capabilities: string[];
+  frameworkCapabilities?: Record<string, string[]>;
+  optionalCapabilities?: string[];
 }
 
 export interface PackRef {
@@ -24,6 +39,8 @@ export interface Manifest {
   commit: string;
   minNode: string;
   capabilities: CapabilityEntry[];
+  /** 可选：按项目类型组织的能力 profile。 */
+  profiles?: Record<string, CapabilityProfile>;
   /** v2: 能力包身份。 */
   packId?: string;
   builtAt?: string;
@@ -59,6 +76,9 @@ export interface InstalledStatus {
   installedAt: string;
   scope?: InstallScope;
   projectDir?: string;
+  /** 本次安装使用的能力 profile / skill 语言。 */
+  profile?: string;
+  locale?: string;
   targets: {
     cli: boolean;
     assistants: Record<string, InstalledAssistantStatus>;

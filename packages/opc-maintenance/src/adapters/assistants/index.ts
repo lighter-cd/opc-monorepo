@@ -328,17 +328,19 @@ export const claudeAdapter: AssistantAdapter = {
     return (await exists(join(home, '.claude'))) || (await exists(join(home, '.claude.json')));
   },
   installSkill(home, skillName, sourceDir, options) {
-    if (options.scope === 'project') {
-      return Promise.resolve(
-        unsupportedProjectSkill('Claude Code', join(options.projectDir, '.claude', 'skills', skillName)),
-      );
-    }
-    return installSkillDir(home, join(home, '.claude', 'skills'), skillName, sourceDir);
+    const skillRoot =
+      options.scope === 'project'
+        ? join(options.projectDir, '.claude', 'skills')
+        : join(home, '.claude', 'skills');
+    return installSkillDir(home, skillRoot, skillName, sourceDir);
   },
   installMcp(home, entry, options) {
     if (options.scope === 'project') {
-      return Promise.resolve(
-        unsupportedProjectMcp('Claude Code', join(options.projectDir, '.mcp.json')),
+      return installJsonMcp(
+        join(options.projectDir, '.mcp.json'),
+        'mcpServers',
+        entry.name,
+        stdioMcpEntry(entry),
       );
     }
     return installJsonMcp(
@@ -359,18 +361,17 @@ export const codexAdapter: AssistantAdapter = {
     return exists(join(home, '.codex'));
   },
   installSkill(home, skillName, sourceDir, options) {
-    if (options.scope === 'project') {
-      return Promise.resolve(
-        unsupportedProjectSkill('Codex', join(options.projectDir, '.codex', 'skills', skillName)),
-      );
-    }
-    return installSkillDir(home, join(home, '.codex', 'skills'), skillName, sourceDir);
+    const skillRoot =
+      options.scope === 'project'
+        ? join(options.projectDir, '.agents', 'skills')
+        : join(home, '.codex', 'skills');
+    return installSkillDir(home, skillRoot, skillName, sourceDir);
   },
   async installMcp(home, entry, options) {
-    if (options.scope === 'project') {
-      return unsupportedProjectMcp('Codex', join(options.projectDir, '.codex', 'config.toml'));
-    }
-    const configPath = join(home, '.codex', 'config.toml');
+    const configPath =
+      options.scope === 'project'
+        ? join(options.projectDir, '.codex', 'config.toml')
+        : join(home, '.codex', 'config.toml');
     try {
       await mkdir(dirname(configPath), { recursive: true });
       const before = (await exists(configPath)) ? await readFile(configPath, 'utf8') : '';
@@ -561,31 +562,21 @@ export const codeBuddyAdapter: AssistantAdapter = {
     return exists(join(home, '.codebuddy'));
   },
   installSkill(home, skillName, sourceDir, options) {
-    if (options.scope === 'project') {
-      return Promise.resolve(
-        unsupportedProjectSkill(
-          'CodeBuddy',
-          join(options.projectDir, '.codebuddy', 'skills', skillName),
-        ),
-      );
-    }
-    return installSkillDir(home, join(home, '.codebuddy', 'skills'), skillName, sourceDir, {
+    const skillRoot =
+      options.scope === 'project'
+        ? join(options.projectDir, '.codebuddy', 'skills')
+        : join(home, '.codebuddy', 'skills');
+    return installSkillDir(home, skillRoot, skillName, sourceDir, {
       mirrorSymlink: true,
       lowerCaseAlias: true,
     });
   },
   installMcp(home, entry, options) {
-    if (options.scope === 'project') {
-      return Promise.resolve(
-        unsupportedProjectMcp('CodeBuddy', join(options.projectDir, '.codebuddy', '.mcp.json')),
-      );
-    }
-    return installJsonMcp(
-      join(home, '.codebuddy', '.mcp.json'),
-      'mcpServers',
-      entry.name,
-      stdioMcpEntry(entry),
-    );
+    const configPath =
+      options.scope === 'project'
+        ? join(options.projectDir, '.mcp.json')
+        : join(home, '.codebuddy', '.mcp.json');
+    return installJsonMcp(configPath, 'mcpServers', entry.name, stdioMcpEntry(entry));
   },
 };
 

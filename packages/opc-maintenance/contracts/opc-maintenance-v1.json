@@ -9,21 +9,56 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "scope": { "type": "string", "enum": ["auto", "global", "project"] },
-          "project": { "type": "string", "description": "Absolute project path" }
+          "scope": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "global",
+              "project"
+            ]
+          },
+          "project": {
+            "type": "string",
+            "description": "Absolute project path"
+          }
         }
       },
       "result": {
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "properties": {
-          "ok": { "type": "boolean" },
-          "scope": { "type": "string" },
-          "projectDir": { "type": "string" },
-          "opcHome": { "type": "string" },
-          "current": { "type": ["string", "null"] },
-          "releases": { "type": "array", "items": { "type": "string" } },
-          "installed": { "type": ["object", "null"] }
+          "ok": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "projectDir": {
+            "type": "string"
+          },
+          "opcHome": {
+            "type": "string"
+          },
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installed": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
         }
       }
     },
@@ -32,27 +67,86 @@
       "params": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["ref", "commit"],
+        "required": [
+          "ref",
+          "commit"
+        ],
         "properties": {
-          "ref": { "type": "string" },
-          "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
-          "scope": { "type": "string", "enum": ["auto", "global", "project"] },
-          "project": { "type": "string" },
-          "targets": { "type": "string" },
-          "force": { "type": "boolean" }
+          "ref": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "global",
+              "project"
+            ]
+          },
+          "project": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Capability profile id"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Exact capability ids; takes precedence over profile"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-cn",
+              "en"
+            ],
+            "description": "Skill locale"
+          }
         }
       },
       "result": {
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "properties": {
-          "ok": { "type": "boolean" },
-          "scope": { "type": "string" },
-          "release": { "type": "string" },
-          "commit": { "type": "string" },
-          "releaseDir": { "type": "string" },
-          "targets": { "type": "object" },
-          "warnings": { "type": "array", "items": { "type": "string" } }
+          "ok": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "release": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "releaseDir": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "object"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -62,22 +156,52 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "to": { "type": "string" },
-          "scope": { "type": "string", "enum": ["auto", "global", "project"] },
-          "project": { "type": "string" }
+          "to": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "global",
+              "project"
+            ]
+          },
+          "project": {
+            "type": "string"
+          }
         }
       },
       "result": {
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "properties": {
-          "ok": { "type": "boolean" },
-          "scope": { "type": "string" },
-          "release": { "type": "string" },
-          "commit": { "type": "string" },
-          "releaseDir": { "type": "string" },
-          "targets": { "type": "object" },
-          "warnings": { "type": "array", "items": { "type": "string" } }
+          "ok": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "release": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "releaseDir": {
+            "type": "string"
+          },
+          "targets": {
+            "type": "object"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -87,18 +211,98 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "roots": { "type": "array", "items": { "type": "string" } },
-          "maxProjects": { "type": "integer", "minimum": 1, "maximum": 5000 },
-          "timeoutMs": { "type": "integer", "minimum": 500, "maximum": 120000 }
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "maxProjects": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 120000
+          }
         }
       },
       "result": {
         "type": "object",
-        "required": ["kind", "version", "projects"],
+        "required": [
+          "kind",
+          "version",
+          "projects"
+        ],
         "properties": {
-          "kind": { "type": "string", "const": "scan" },
-          "version": { "type": "integer", "const": 1 },
-          "projects": { "type": "array" }
+          "kind": {
+            "type": "string",
+            "const": "scan"
+          },
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "projects": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "projects.profile": {
+      "scope": "device:read",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "Absolute project path"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "required": [
+          "project",
+          "profile"
+        ],
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "detected": {
+            "type": "object"
+          },
+          "recommended": {
+            "type": "object"
+          },
+          "overrides": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -110,26 +314,55 @@
       "params": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["paths"],
+        "required": [
+          "paths"
+        ],
         "properties": {
           "paths": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
-          "sources": { "type": "array", "items": { "type": "string" } },
-          "apply": { "type": "boolean", "default": false },
-          "backupDir": { "type": "string" }
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "apply": {
+            "type": "boolean",
+            "default": false
+          },
+          "backupDir": {
+            "type": "string"
+          }
         }
       },
       "result": {
         "type": "object",
-        "required": ["kind", "version", "apply", "sources"],
+        "required": [
+          "kind",
+          "version",
+          "apply",
+          "sources"
+        ],
         "properties": {
-          "kind": { "type": "string", "const": "forget" },
-          "version": { "type": "integer", "const": 1 },
-          "apply": { "type": "boolean" },
-          "sources": { "type": "array" }
+          "kind": {
+            "type": "string",
+            "const": "forget"
+          },
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "apply": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array"
+          }
         }
       }
     }

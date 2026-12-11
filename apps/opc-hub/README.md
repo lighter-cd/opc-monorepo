@@ -9,15 +9,16 @@ Agent Bridge 的**平台侧**实现：接收设备绑定、维持出站 WebSocke
 
 > 协议权威来源：`../../packages/agent-bridge/site/src/content/docs/zh-cn/protocol/` 与 `.../api/`。
 > 本项目的逐条覆盖情况见 [`docs/protocol-coverage.md`](docs/protocol-coverage.md)，实施计划见 [`docs/implementation-plan.md`](docs/implementation-plan.md)。
+> ACP 交互响应计划见 [`docs/interaction-response-plan.md`](docs/interaction-response-plan.md)。
 
 ## 功能
 
 - **设备绑定**：PKCE S256 回环授权、Device Code 兜底；token 只存 SHA-256
 - **WebSocket 通道**：Bearer 鉴权、hello 校验、15s 心跳感知、45s/120s 离线判定、单设备连接替换
 - **实时看板**：在线/心跳状态、容量水位与走势、Agent 清单、连接历史、任务列表
-- **任务视图**：状态/phase、步骤流、stdout/stderr 实时日志、最终回答、diff、交互记录
-- **项目视图**：设备连接后自动扫描项目与能力状态；项目管理列表可点入项目详情（cwd / 设备 / 最近任务）
-- **操作**：下发任务、取消任务、重新扫描、Ping、`get_task` 补取历史
+- **任务视图**：状态/phase、步骤流、stdout/stderr 实时日志、最终回答、diff、权限/表单交互
+- **项目视图**：设备连接后自动扫描项目与能力状态；项目详情可检测项目类型、推荐/安装能力 profile（opc-capabilities）
+- **操作**：下发任务、取消任务、响应权限/表单交互、重新扫描、Ping、`get_task` 补取历史
 - **可靠性**：终态粘滞、`eventSeq` 去重、重连自动补洞、平台看门狗标记失联
 - **可观测**：SSE 实时推送、`/metrics` Prometheus 文本、结构化日志（不记录令牌）
 
@@ -228,6 +229,7 @@ OPC_CHROME_LIBS_DIR=/tmp/opc-chrome-libs npm run setup:chromium
 | GET | `/api/tasks/:id` | 任务 + 最近事件 + 交互 |
 | GET | `/api/tasks/:id/events` | 增量事件（`afterId`） |
 | POST | `/api/tasks/:id/cancel` | 下发 `cancel_task` |
+| POST | `/api/tasks/:id/interactions/:requestId/respond` | 下发 `task_interaction_response`（permission / form） |
 | POST | `/api/tasks/:id/sync` | 下发 `get_task` 补取历史 |
 | GET | `/api/events` | SSE 实时事件流 |
 | GET | `/metrics` | Prometheus 文本 |
@@ -241,6 +243,9 @@ OPC_CHROME_LIBS_DIR=/tmp/opc-chrome-libs npm run setup:chromium
 | GET | `/api/devices/:id/project-candidates` | 项目候选列表 |
 | GET/POST | `/api/projects` | 项目列表 / 新建 |
 | GET | `/api/projects/:id/detail` | 项目详情 + 所属设备 + 同 cwd 最近任务 |
+| GET | `/api/projects/:id/profile` | 通过 `opc` 插件检测项目 profile / 推荐 skills |
+| GET | `/api/projects/:id/capabilities` | 读取项目级能力安装状态 |
+| POST | `/api/projects/:id/capabilities/install` | 提交项目级能力安装（`capabilities.install`，可能进入审批） |
 | PATCH/DELETE | `/api/projects/:id` | 编辑 / 删除 |
 | POST | `/api/projects/import` | 从候选导入 |
 
@@ -275,7 +280,7 @@ public/               index.html / styles.css / 编译产物
 ## 已知边界
 
 - artifact 分块上传/下载只记录元数据事件，不实现 CAS 传输。
-- 交互（权限/表单/URL）只读展示，暂不提供响应按钮。
+- `auth-url` 交互暂不提供响应按钮；permission / form 已支持任务详情页响应。
 - 多轮 `send_message` 的看板 UI 未开放；前端类型与服务端命令已建模。
 - 多用户/租户体系未实现，当前单租户 `local-admin`。
 - bridge 断线期间的日志不会被重放；平台用 `platform_note` 显式标记缺口。

@@ -2,6 +2,13 @@ import { ApiError, UnauthorizedError, api, eventsUrl, getToken, setToken } from 
 import { badge, clear, h, svg, toastElement } from './dom.js';
 import { errorHint } from './error-codes.js';
 import {
+  findSecretField,
+  formFields,
+  permissionOptions,
+  validateFormContent,
+  type FormField,
+} from './interaction.js';
+import {
   clock,
   dateTime,
   deviceState,
@@ -22,11 +29,14 @@ import type {
   DeviceCapability,
   DeviceDetail,
   DispatchInput,
+  Interaction,
   MaintenanceRequest,
   Overview,
   Project,
   ProjectCandidate,
+  ProjectCapabilityStatus,
   ProjectDetail,
+  ProjectProfileReport,
   Task,
   TaskDetail,
   TaskEvent,
@@ -68,8 +78,13 @@ interface TaskView {
   steps: HTMLElement;
   messages: HTMLElement;
   result: HTMLElement;
+  interactions: HTMLElement;
   autoscroll: boolean;
   logLines: number;
+  /** 已提交但尚未收到 bridge result 的交互；requestId → 幂等 responseId */
+  submissions: Map<string, { responseId: string; state: 'accepted' | 'declined' | 'cancelled' }>;
+  /** 本地提交/校验错误；bridge result 到达后清空 */
+  interactionErrors: Map<string, string>;
 }
 
 const state: AppState = {
@@ -1430,6 +1445,7 @@ async function renderTaskPage(taskId: string): Promise<void> {
   const logBody = h('div', { class: 'log-body', id: 'task-log' });
   const stepBody = h('div', { class: 'steps', id: 'task-steps' });
   const messageBody = h('div', { class: 'messages', id: 'task-messages' });
+  const interactionSlot = h('div', { id: 'task-interactions' });
 
   page.appendChild(
     h(
@@ -1550,7 +1566,7 @@ async function renderTaskPage(taskId: string): Promise<void> {
 
   page.appendChild(resultSlot);
   if (task.diff) page.appendChild(diffPanel(task));
-  if (detail.interactions.length > 0) page.appendChild(interactionsPanel(detail));
+  page.appendChild(interactionSlot);
 
   content.replaceChildren(page);
 
@@ -1561,8 +1577,11 @@ async function renderTaskPage(taskId: string): Promise<void> {
     steps: stepBody,
     messages: messageBody,
     result: resultSlot,
+    interactions: interactionSlot,
     autoscroll: true,
     logLines: 0,
+    submissions: new Map(),
+    interactionErrors: new Map(),
   };
   state.taskView = view;
   autoScroll.addEventListener('change', () => {
@@ -1573,6 +1592,7 @@ async function renderTaskPage(taskId: string): Promise<void> {
   for (const event of events) appendTaskEvent(view, event);
   scrollLogs(view.logs, true);
   updateTaskSlots(task);
+  renderInteractions(view);
   // 关闭「详情请求」与「开始订阅」之间的窗口：把这段时间内产生的事件补上。
   void refreshTask(task.taskId);
 }
@@ -1589,10 +1609,26 @@ async function refreshTask(taskId: string): Promise<void> {
     view.lastEventId = Math.max(view.lastEventId, data.lastEventId);
     const detail = await api.task(taskId);
     view.detail = detail;
+    reconcileInteractionSubmissions(view);
     updateTaskSlots(detail.task);
     view.result.replaceChildren(resultPanel(detail.task));
+    renderInteractions(view);
   } catch (error) {
     handleError(error);
+  }
+}
+
+function reconcileInteractionSubmissions(view: TaskView): void {
+  for (const interaction of view.detail.interactions) {
+    if (effectiveRequestState(interaction) !== 'pending') {
+      view.submissions.delete(interaction.requestId);
+    } else if (interaction.state === 'failed') {
+      // bridge 明确返回无效/冲突时，允许用户换新 responseId 重试。
+      view.submissions.delete(interaction.requestId);
+    }
+    if (interaction.state === 'accepted' || interaction.state === 'declined') {
+      view.interactionErrors.delete(interaction.requestId);
+    }
   }
 }
 
@@ -1642,30 +1678,360 @@ function diffPanel(task: Task): HTMLElement {
   );
 }
 
-function interactionsPanel(detail: TaskDetail): HTMLElement {
-  return h(
-    'div',
-    { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '交互记录'), h('span', { class: 'hint' }, '本页只读展示，响应 UI 未开放')),
+function renderInteractions(view: TaskView): void {
+  clear(view.interactions);
+  const list = [...view.detail.interactions].sort((a, b) => {
+    const pending = (item: Interaction): number => {
+      const state = effectiveRequestState(item);
+      return state === 'pending' || state === 'submitting' ? 0 : 1;
+    };
+    return pending(a) - pending(b) || b.updatedAt.localeCompare(a.updatedAt);
+  });
+  if (list.length === 0) return;
+  view.interactions.appendChild(
     h(
       'div',
-      { class: 'panel-body' },
-      ...detail.interactions.map((interaction) =>
-        h(
-          'div',
-          { class: 'interaction' },
-          h(
-            'div',
-            { class: 'small' },
-            badge(interaction.state, interaction.state === 'pending' ? 'queued' : 'offline'),
-            h('span', { class: 'mono', style: { marginLeft: '8px' } }, `${interaction.kind} · ${interaction.requestId}`),
-            interaction.expiresAt ? h('span', { class: 'muted small' }, ` · 到期 ${relative(interaction.expiresAt)}`) : null,
-          ),
-          h('pre', { class: 'result' }, JSON.stringify(interaction.payload, null, 2)),
-        ),
+      { class: 'panel' },
+      h(
+        'div',
+        { class: 'panel-head' },
+        h('span', { class: 'title' }, '交互'),
+        h('span', { class: 'hint' }, 'ACP 权限 / 表单；提交后以 bridge 结果为准'),
       ),
+      h('div', { class: 'panel-body interaction-list' }, ...list.map((item) => interactionCard(view, item))),
     ),
   );
+}
+
+function effectiveRequestState(interaction: Interaction): string {
+  if (interaction.requestState) return interaction.requestState;
+  return interaction.state === 'pending' ? 'pending' : interaction.state;
+}
+
+function interactionCard(view: TaskView, interaction: Interaction): HTMLElement {
+  const requestState = effectiveRequestState(interaction);
+  const viewState = interactionStateView(interaction);
+  const expired = Boolean(
+    interaction.expiresAt && Number.isFinite(Date.parse(interaction.expiresAt)) && Date.parse(interaction.expiresAt) <= Date.now(),
+  );
+  const device = state.devices.find((item) => item.deviceId === view.detail.task.deviceId);
+  const offline = Boolean(device && !device.online);
+  const submitting = view.submissions.has(interaction.requestId) || requestState === 'submitting';
+  const canRespond = requestState === 'pending' && !submitting && !expired && !offline;
+  const localError = view.interactionErrors.get(interaction.requestId);
+  const card = h(
+    'div',
+    { class: 'interaction' },
+    h(
+      'div',
+      { class: 'interaction-head' },
+      badge(viewState.label, viewState.tone),
+      h('span', { class: 'mono small' }, `${interaction.kind} · ${interaction.requestId}`),
+      interaction.expiresAt ? h('span', { class: 'muted small' }, `到期 ${relative(interaction.expiresAt)}`) : null,
+    ),
+  );
+
+  if (interaction.errorCode) {
+    card.appendChild(
+      h('div', { class: 'notice bad' }, `${errorHint(interaction.errorCode) ?? interaction.errorCode}（${interaction.errorCode}）`),
+    );
+  }
+  if (localError) card.appendChild(h('div', { class: 'notice bad' }, localError));
+  if (expired && requestState === 'pending') {
+    card.appendChild(h('div', { class: 'notice warn' }, '该交互已过期；提交会被 bridge 拒绝。'));
+  }
+  if (offline && requestState === 'pending') {
+    card.appendChild(h('div', { class: 'notice warn' }, '设备当前离线，暂时不能提交交互。'));
+  }
+
+  if (interaction.kind === 'permission') {
+    card.appendChild(permissionBody(view, interaction, canRespond));
+  } else if (interaction.kind === 'form') {
+    card.appendChild(formBody(view, interaction, canRespond));
+  } else {
+    const body = h('div', { class: 'interaction-body' }, h('div', { class: 'notice' }, `该交互类型暂未支持响应：${interaction.kind}`));
+    if (canRespond) body.appendChild(h('div', { class: 'interaction-actions' }, ...decisionButtons(view, interaction)));
+    card.appendChild(body);
+  }
+
+  if (submitting && requestState === 'pending') {
+    card.appendChild(h('div', { class: 'notice' }, '已提交，等待 bridge 确认…'));
+  }
+
+  card.appendChild(
+    h(
+      'details',
+      { class: 'interaction-raw' },
+      h('summary', {}, '原始 payload'),
+      h('pre', { class: 'result' }, JSON.stringify(interaction.payload, null, 2)),
+    ),
+  );
+  if (interaction.result) {
+    card.appendChild(
+      h(
+        'details',
+        { class: 'interaction-raw' },
+        h('summary', {}, '结果摘要'),
+        h('pre', { class: 'result' }, JSON.stringify(interaction.result, null, 2)),
+      ),
+    );
+  }
+  return card;
+}
+
+function interactionStateView(interaction: Interaction): { label: string; tone: string } {
+  const requestState = effectiveRequestState(interaction);
+  if (requestState === 'submitting') return { label: '提交中', tone: 'queued' };
+  if (requestState === 'pending') {
+    return interaction.state === 'failed'
+      ? { label: '待重试', tone: 'failed' }
+      : { label: '待处理', tone: 'queued' };
+  }
+  switch (interaction.state) {
+    case 'accepted':
+      return { label: '已接受', tone: 'success' };
+    case 'declined':
+      return { label: '已拒绝', tone: 'cancelled' };
+    case 'cancelled':
+      return { label: '已取消', tone: 'cancelled' };
+    case 'expired':
+      return { label: '已过期', tone: 'offline' };
+    case 'failed':
+      return { label: '失败', tone: 'failed' };
+    default:
+      return { label: interaction.state, tone: 'offline' };
+  }
+}
+
+function permissionBody(view: TaskView, interaction: Interaction, canRespond: boolean): HTMLElement {
+  const options = permissionOptions(interaction.payload);
+  const body = h('div', { class: 'interaction-body' });
+  let submit: HTMLButtonElement | undefined;
+  if (options.length === 0) {
+    body.appendChild(h('div', { class: 'notice warn' }, '该权限请求没有提供可选项。'));
+  } else {
+    let selected = '';
+    submit = h(
+      'button',
+      { class: 'btn primary small', type: 'button', disabled: true, onclick: () => void submitInteraction(view, interaction, 'accepted', { optionId: selected }) },
+      '提交选择',
+    ) as HTMLButtonElement;
+    const groupName = `perm-${interaction.requestId}`;
+    for (const option of options) {
+      const radio = h('input', {
+        type: 'radio',
+        name: groupName,
+        value: option.optionId,
+        disabled: !canRespond,
+        onchange: () => {
+          selected = option.optionId;
+          if (submit) submit.disabled = false;
+        },
+      }) as HTMLInputElement;
+      body.appendChild(
+        h(
+          'label',
+          { class: 'interaction-option' },
+          radio,
+          h('span', { class: 'interaction-option-name' }, option.name ?? option.optionId),
+          option.kind ? h('span', { class: 'mono muted small' }, option.kind) : null,
+        ),
+      );
+    }
+  }
+
+  if (canRespond) {
+    body.appendChild(
+      h(
+        'div',
+        { class: 'interaction-actions' },
+        ...(submit ? [submit] : []),
+        ...decisionButtons(view, interaction),
+      ),
+    );
+  } else {
+    body.appendChild(
+      h(
+        'div',
+        { class: 'muted small' },
+        effectiveRequestState(interaction) === 'pending' ? '当前不可提交' : '该交互已结束',
+      ),
+    );
+  }
+  return body;
+}
+
+function formBody(view: TaskView, interaction: Interaction, canRespond: boolean): HTMLElement {
+  const schema = interaction.payload['requestedSchema'];
+  const message = typeof interaction.payload['message'] === 'string' ? interaction.payload['message'] : '';
+  const fields = formFields(schema);
+  const secret = findSecretField(schema);
+  const body = h('div', { class: 'interaction-body' });
+  if (message) body.appendChild(h('div', { class: 'interaction-message' }, message));
+  if (secret) {
+    body.appendChild(
+      h('div', { class: 'notice bad' }, `表单要求 secret 字段 ${secret}；bridge 会拒绝该类内容，本页不能提交。`),
+    );
+  }
+
+  const readers: Array<{ field: FormField; read: () => unknown }> = [];
+  for (const field of fields) {
+    const controlId = `if_${interaction.requestId}_${field.key}`;
+    const label = h(
+      'label',
+      { class: 'interaction-field', for: controlId },
+      h('span', { class: 'interaction-label' }, field.title ?? field.key, field.required ? h('span', { class: 'required' }, ' *') : null),
+      field.description ? h('span', { class: 'hint' }, field.description) : null,
+    );
+    let control: HTMLElement;
+    let read: () => unknown;
+    if (field.type === 'boolean') {
+      const input = h('input', { id: controlId, type: 'checkbox', checked: field.defaultValue === true, disabled: !canRespond }) as HTMLInputElement;
+      control = input;
+      read = () => input.checked;
+    } else if (field.type === 'enum') {
+      const values = field.enumValues ?? [];
+      const select = h(
+        'select',
+        { id: controlId, disabled: !canRespond },
+        ...values.map((value, index) => h('option', { value: String(index) }, String(value))),
+      ) as HTMLSelectElement;
+      if (field.defaultValue !== undefined) {
+        const index = values.findIndex((value) => value === field.defaultValue);
+        if (index >= 0) select.value = String(index);
+      }
+      control = select;
+      read = () => values[Number(select.value)];
+    } else if (field.type === 'number' || field.type === 'integer') {
+      const input = h('input', {
+        id: controlId,
+        type: 'number',
+        step: field.type === 'integer' ? '1' : 'any',
+        disabled: !canRespond,
+        ...(field.defaultValue !== undefined ? { value: String(field.defaultValue) } : {}),
+      }) as HTMLInputElement;
+      control = input;
+      read = () => {
+        const text = input.value.trim();
+        return text ? Number(text) : undefined;
+      };
+    } else if (field.type === 'json') {
+      const textarea = h('textarea', { id: controlId, rows: 3, placeholder: 'JSON', disabled: !canRespond }) as HTMLTextAreaElement;
+      control = textarea;
+      read = () => {
+        const text = textarea.value.trim();
+        if (!text) return undefined;
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          throw new Error(`字段 ${field.key} 不是合法 JSON`);
+        }
+      };
+    } else {
+      const input = h('input', {
+        id: controlId,
+        type: 'text',
+        disabled: !canRespond,
+        ...(field.defaultValue !== undefined ? { value: String(field.defaultValue) } : {}),
+      }) as HTMLInputElement;
+      control = input;
+      read = () => {
+        const text = input.value.trim();
+        return text ? text : undefined;
+      };
+    }
+    label.appendChild(control);
+    body.appendChild(label);
+    readers.push({ field, read });
+  }
+
+  if (fields.length === 0) body.appendChild(h('div', { class: 'muted small' }, '该表单没有可渲染字段。'));
+  if (!canRespond) {
+    body.appendChild(h('div', { class: 'muted small' }, effectiveRequestState(interaction) === 'pending' ? '当前不可提交' : '该交互已结束'));
+    return body;
+  }
+
+  const errorSlot = h('div', { class: 'notice bad', hidden: true });
+  const accept = h(
+    'button',
+    {
+      class: 'btn primary small',
+      type: 'button',
+      disabled: Boolean(secret),
+      onclick: () => {
+        const content: Record<string, unknown> = {};
+        const errors: string[] = [];
+        for (const { field, read } of readers) {
+          try {
+            const value = read();
+            if (value !== undefined) content[field.key] = value;
+          } catch (error) {
+            errors.push((error as Error).message);
+          }
+        }
+        const schemaErrors = validateFormContent(schema, content);
+        errors.push(...schemaErrors);
+        if (errors.length > 0) {
+          errorSlot.textContent = errors.join('；');
+          errorSlot.hidden = false;
+          return;
+        }
+        void submitInteraction(view, interaction, 'accepted', { content });
+      },
+    },
+    '提交表单',
+  ) as HTMLButtonElement;
+  body.appendChild(errorSlot);
+  body.appendChild(h('div', { class: 'interaction-actions' }, accept, ...decisionButtons(view, interaction)));
+  return body;
+}
+
+function decisionButtons(view: TaskView, interaction: Interaction): HTMLElement[] {
+  return [
+    h(
+      'button',
+      { class: 'btn small', type: 'button', onclick: () => void submitInteraction(view, interaction, 'declined') },
+      '拒绝',
+    ),
+    h(
+      'button',
+      { class: 'btn ghost small', type: 'button', onclick: () => void submitInteraction(view, interaction, 'cancelled') },
+      '取消',
+    ),
+  ];
+}
+
+async function submitInteraction(
+  view: TaskView,
+  interaction: Interaction,
+  state: 'accepted' | 'declined' | 'cancelled',
+  payload?: Record<string, unknown>,
+): Promise<void> {
+  if (view.submissions.has(interaction.requestId)) return;
+  const responseId = newResponseId();
+  view.submissions.set(interaction.requestId, { responseId, state });
+  view.interactionErrors.delete(interaction.requestId);
+  renderInteractions(view);
+  try {
+    await api.respondInteraction(view.detail.task.taskId, interaction.requestId, {
+      state,
+      ...(payload ? { payload } : {}),
+      responseId,
+    });
+    notify('交互已提交，等待 bridge 确认', 'ok');
+  } catch (error) {
+    view.submissions.delete(interaction.requestId);
+    view.interactionErrors.set(
+      interaction.requestId,
+      error instanceof Error ? error.message : String(error),
+    );
+    renderInteractions(view);
+    handleError(error);
+  }
+}
+
+function newResponseId(): string {
+  return `rs_${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}`;
 }
 
 /* --------------------------- event rendering --------------------------- */
@@ -2126,6 +2492,9 @@ async function renderProjectPage(
     ),
   );
 
+  const capabilitySlot = h('div', { class: 'panel' }, h('div', { class: 'panel-body' }, h('div', { class: 'muted small' }, '加载项目能力…')));
+  page.appendChild(capabilitySlot);
+
   page.appendChild(
     h(
       'div',
@@ -2144,6 +2513,171 @@ async function renderProjectPage(
 
   content.replaceChildren(page);
   if (preserveScroll) requestAnimationFrame(() => window.scrollTo(0, scrollY));
+  void loadProjectCapabilities(project, device, capabilitySlot);
+}
+
+async function loadProjectCapabilities(
+  project: Project,
+  device: Device | null,
+  slot: HTMLElement,
+): Promise<void> {
+  if (!device?.online) {
+    slot.replaceChildren(
+      h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '项目能力')),
+      h('div', { class: 'panel-body' }, h('div', { class: 'empty' }, '设备当前离线，无法检测项目能力。')),
+    );
+    return;
+  }
+  slot.replaceChildren(
+    h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '项目能力')),
+    h('div', { class: 'panel-body' }, h('div', { class: 'muted small' }, '检测中…')),
+  );
+  try {
+    const [profileResponse, capabilityResponse] = await Promise.all([
+      api.projectProfile(project.id),
+      api.projectCapabilities(project.id),
+    ]);
+    if (!slot.isConnected) return;
+    renderProjectCapabilityPanel(slot, project, device, profileResponse.profile, capabilityResponse.status);
+  } catch (error) {
+    if (!slot.isConnected) return;
+    slot.replaceChildren(
+      h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '项目能力')),
+      h(
+        'div',
+        { class: 'panel-body' },
+        h('div', { class: 'notice bad' }, error instanceof Error ? error.message : String(error)),
+        h(
+          'button',
+          { class: 'btn ghost small', type: 'button', onclick: () => void loadProjectCapabilities(project, device, slot) },
+          '重试',
+        ),
+      ),
+    );
+  }
+}
+
+function renderProjectCapabilityPanel(
+  slot: HTMLElement,
+  project: Project,
+  device: Device,
+  profile: ProjectProfileReport,
+  status: ProjectCapabilityStatus,
+): void {
+  const installed = record(status.installed);
+  const installedCapabilities = Array.isArray(installed?.['capabilities'])
+    ? installed['capabilities'].filter((item): item is string => typeof item === 'string')
+    : [];
+  const installedSkillIds = new Set(
+    installedCapabilities
+      .filter((entry) => entry.startsWith('skills/'))
+      .map((entry) => entry.split('/').at(-1) ?? entry),
+  );
+  const recommended = profile.recommended.capabilities;
+  const missing = recommended.filter((id) => !installedSkillIds.has(id));
+  const localeSelect = h(
+    'select',
+    { class: 'btn small', style: { width: 'auto' } },
+    h('option', { value: 'zh-cn' }, '中文 skills'),
+    h('option', { value: 'en' }, 'English skills'),
+  ) as HTMLSelectElement;
+  const preferredLocale =
+    profile.overrides?.locale ??
+    (typeof installed?.['locale'] === 'string' ? installed['locale'] : 'zh-cn');
+  localeSelect.value = preferredLocale === 'en' ? 'en' : 'zh-cn';
+
+  const installButton = h(
+    'button',
+    { class: 'btn primary small', type: 'button', disabled: profile.profile === null },
+    '安装推荐能力',
+  ) as HTMLButtonElement;
+  installButton.addEventListener('click', () => {
+    const caps = profile.recommended.capabilities;
+    if (caps.length === 0) return;
+    const ref = state.capabilityConfig?.capability.ref || window.prompt('能力包 ref', 'dev') || '';
+    if (!ref) return;
+    const commit =
+      state.capabilityConfig?.capability.commit || window.prompt('固定 commit（40 位）', '') || '';
+    if (!commit) return;
+    if (
+      !window.confirm(
+        `为项目 ${project.name} 安装能力？\nprofile=${profile.recommended.profile}\nlocale=${localeSelect.value}\ncapabilities=${caps.join(', ')}\n\n高风险安装会进入审批队列。`,
+      )
+    ) {
+      return;
+    }
+    void (async () => {
+      try {
+        const response = await api.installProjectCapabilities(project.id, {
+          ref,
+          commit,
+          capabilities: caps,
+          locale: localeSelect.value === 'en' ? 'en' : 'zh-cn',
+          targets: 'auto',
+        });
+        notify(
+          response.request.status === 'awaiting_approval'
+            ? '安装请求已进入审批队列'
+            : '安装请求已提交',
+          'ok',
+        );
+        void loadProjectCapabilities(project, device, slot);
+      } catch (error) {
+        handleError(error);
+      }
+    })();
+  });
+
+  const body = h(
+    'div',
+    { class: 'panel-body' },
+    h(
+      'div',
+      { class: 'kv-grid' },
+      kv('项目类型', profile.profile ?? '未识别'),
+      kv('置信度', profile.confidence.toFixed(2)),
+      kv('推荐 profile', profile.recommended.profile),
+      kv('已安装', installedCapabilities.length > 0 ? `${installedCapabilities.length} 项` : '未安装'),
+    ),
+    h('div', { class: 'chips', style: { marginTop: '12px' } },
+      ...recommended.map((id) =>
+        h(
+          'span',
+          { class: `chip ${installedSkillIds.has(id) ? 'on' : ''}` },
+          `${installedSkillIds.has(id) ? '✓ ' : ''}${id}`,
+        ),
+      ),
+    ),
+    profile.recommended.optionalCapabilities.length > 0
+      ? h('div', { class: 'hint', style: { marginTop: '8px' } }, `可选：${profile.recommended.optionalCapabilities.join('、')}`)
+      : null,
+    profile.reasons.length > 0
+      ? h('div', { class: 'hint', style: { marginTop: '8px' } }, `检测依据：${profile.reasons.join('；')}`)
+      : null,
+    missing.length > 0
+      ? h('div', { class: 'notice warn', style: { marginTop: '10px' } }, `尚未安装：${missing.join('、')}`)
+      : h('div', { class: 'notice', style: { marginTop: '10px' } }, '推荐能力已安装。'),
+    h(
+      'div',
+      { class: 'interaction-actions', style: { marginTop: '12px' } },
+      installButton,
+      localeSelect,
+      h(
+        'button',
+        { class: 'btn ghost small', type: 'button', onclick: () => void loadProjectCapabilities(project, device, slot) },
+        '重新检测',
+      ),
+      h(
+        'a',
+        { class: 'btn ghost small', href: `#/device/${encodeURIComponent(device.deviceId)}` },
+        '设备维护/审批 →',
+      ),
+    ),
+  );
+  slot.replaceChildren(
+    h('div', { class: 'panel-head' }, h('span', { class: 'title' }, '项目能力'), h('span', { class: 'hint' }, '检测只读；安装进入设备审批')),
+    body,
+  );
 }
 
 function openProjectModal(project?: Project): void {
@@ -2228,6 +2762,8 @@ function openDispatchModal(
   const readyAgents = device.agents.filter((agent) => agent.status === 'ready');
   const hasPermissionMode = device.capabilities.includes('permission-mode');
   const hasMultiTurn = device.capabilities.includes('session-multi-turn');
+  const hasInteraction =
+    device.capabilities.includes('task-interaction') && device.execution?.interactionEnabled === true;
 
   const agentSelect = agentOptions(device, preset.agentType);
   const cwdInput = h('input', {
@@ -2239,12 +2775,13 @@ function openDispatchModal(
   const promptInput = h('textarea', { name: 'prompt', placeholder: '要交给 Agent 的任务描述' });
   const argsInput = h('textarea', { name: 'args', placeholder: '每行一个参数，例如：\n--version' });
   const timeoutInput = h('input', { name: 'timeoutMs', type: 'number', min: '1', placeholder: '600000' });
+  const fullOption = h('option', { value: 'full', disabled: !hasPermissionMode }, 'full（需要 bridge 声明 permission-mode）') as HTMLOptionElement;
   const permissionSelect = h(
     'select',
     { name: 'permissionMode' },
     h('option', { value: 'default' }, 'default（由本机策略决定）'),
-    h('option', { value: 'full', disabled: !hasPermissionMode }, 'full（需要 bridge 声明 permission-mode）'),
-  );
+    fullOption,
+  ) as HTMLSelectElement;
   const sessionSelect = h(
     'select',
     { name: 'sessionMode' },
@@ -2255,7 +2792,31 @@ function openDispatchModal(
   const allowInteractive = h('input', {
     type: 'checkbox',
     name: 'allowInteractive',
+    disabled: !hasInteraction,
   }) as HTMLInputElement;
+  const interactionHint = h(
+    'div',
+    { class: 'hint' },
+    hasInteraction
+      ? '交互走 ACP 通道；headless 不会产生权限/表单选项。'
+      : '该 bridge 未开启交互（interaction_enabled=false）或未声明 task-interaction。',
+  );
+  allowInteractive.addEventListener('change', () => {
+    if (allowInteractive.checked) {
+      permissionSelect.value = 'default';
+      fullOption.disabled = true;
+    } else {
+      fullOption.disabled = !hasPermissionMode;
+    }
+  });
+  permissionSelect.addEventListener('change', () => {
+    if (permissionSelect.value === 'full') {
+      allowInteractive.checked = false;
+      allowInteractive.disabled = true;
+    } else if (hasInteraction) {
+      allowInteractive.disabled = false;
+    }
+  });
   const requestedBy = h('input', { name: 'requestedBy', placeholder: '例如 svc:repair-orchestrator' });
   const purpose = h('input', { name: 'purpose', placeholder: '例如 repair / test' });
 
@@ -2317,6 +2878,7 @@ function openDispatchModal(
       h('label', { class: 'check' }, captureDiff, '回传 unified diff'),
       h('label', { class: 'check' }, allowInteractive, '允许交互'),
     ),
+    interactionHint,
   );
 
   openModal(`下发任务 · ${device.hostname}`, form, async () => {
@@ -2341,6 +2903,7 @@ function openDispatchModal(
       ...(String(data.get('purpose') ?? '').trim() ? { purpose: String(data.get('purpose')).trim() } : {}),
     };
     if (!input.cwd) throw new Error('cwd 不能为空');
+    if (input.allowInteractive && !input.prompt) throw new Error('开启交互需要填写 Prompt');
     const task = await api.createTask(input);
     closeModal();
     notify(`任务已下发：${shortId(task.taskId)}`, 'ok');
@@ -2527,6 +3090,14 @@ function connectSse(): void {
     if (taskEvent.id <= view.lastEventId) return;
     appendTaskEvent(view, taskEvent);
     view.lastEventId = taskEvent.id;
+  });
+  source.addEventListener('interaction', (event) => {
+    const data = parseEventData(event);
+    if (!data) return;
+    const taskId = typeof data['taskId'] === 'string' ? data['taskId'] : null;
+    const view = state.taskView;
+    if (!taskId || !view || taskId !== view.detail.task.taskId) return;
+    void refreshTask(taskId);
   });
 }
 

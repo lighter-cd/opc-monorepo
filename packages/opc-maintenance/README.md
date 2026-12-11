@@ -20,6 +20,7 @@ OPC 设备维护执行器：安装、状态、回滚、卸载能力包，写入�
 ```bash
 opc-maintain install (--pack <dir|tarball> [--pack <dir|tarball>...] | --pack-index <file>) --ref <ref> --commit <40hex> \
   [--scope auto|global|project] [--project <dir>] \
+  [--profile <id>] [--locale zh-cn|en] \
   [--targets auto|all|none|cli,<assistant>] [--force] \
   [--pack-cache <dir>] [--json|--jsonl]
 
@@ -27,6 +28,7 @@ opc-maintain status [--json] [--scope ...] [--project <dir>]
 opc-maintain rollback --to <release> [--scope ...] [--project <dir>] [--json|--jsonl]
 opc-maintain uninstall --scope project|global|all [--project <dir>] [--json]
 opc-maintain scan --pack <dir|tarball> [--roots <dir[,dir]>] [--json]
+opc-maintain profile --project <dir> [--pack <dir|tarball>] [--json]
 opc-maintain forget --path <dir> [--path <dir>...] [--apply] [--json]
 ```
 
@@ -36,7 +38,15 @@ opc-maintain forget --path <dir> [--path <dir>...] [--apply] [--json]
 OPC_ALLOW_APPLY_FORGET=1 opc-maintain forget --path <dir> --apply --json
 ```
 
-`scan` 代理到能力包的 `dist/cli/project-scan.js`；`forget` 由本项目自行实现。
+`scan` 代理到能力包的 `dist/cli/project-scan.js`；`profile` 代理到
+`dist/cli/project-profile.js`；`forget` 由本项目自行实现。
+
+`--profile` 按能力包 manifest 的 `profiles` 选择 skills；`--capabilities` 可传入
+`opc-project-profile` 检测出的精确能力列表（优先于 profile）；`--locale` 选择 skill 的
+`zh-cn` / `en` 目录。未指定时安装全部能力并使用默认（中文）目录。
+
+项目级安装首批支持 opencode、CodeBuddy、Claude Code、Codex；DeepSeek Harness 仍后置。
+Codex 项目级 skills 写入 `.agents/skills`，MCP 写入 `.codex/config.toml`（仅 trusted project）。
 
 ## 多能力包组合
 

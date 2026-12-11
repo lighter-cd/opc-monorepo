@@ -108,6 +108,10 @@ export interface Interaction {
   deviceId: string;
   kind: string;
   state: string;
+  requestState: string | null;
+  responseStatus: string | null;
+  errorCode: string | null;
+  resultSeq: number | null;
   turnId: string | null;
   expiresAt: string | null;
   payload: Record<string, unknown>;
@@ -115,6 +119,13 @@ export interface Interaction {
   result: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface InteractionResponseInput {
+  state: 'accepted' | 'declined' | 'cancelled';
+  payload?: Record<string, unknown>;
+  responseId?: string;
+  respondedBy?: string;
 }
 
 export interface Connection {
@@ -217,6 +228,32 @@ export interface Project {
   lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProjectProfileReport {
+  project: string;
+  profile: string | null;
+  confidence: number;
+  detected: Record<string, unknown>;
+  recommended: {
+    profile: string;
+    capabilities: string[];
+    optionalCapabilities: string[];
+  };
+  overrides: {
+    profile?: string;
+    include: string[];
+    exclude: string[];
+    locale?: string;
+  } | null;
+  reasons: string[];
+}
+
+export interface ProjectCapabilityStatus {
+  ok?: boolean;
+  installed?: Record<string, unknown> | null;
+  problems?: string[];
+  [key: string]: unknown;
 }
 
 export interface ProjectDetail {

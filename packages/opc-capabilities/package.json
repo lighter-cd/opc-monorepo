@@ -2,7 +2,7 @@
   "name": "@opc/capabilities",
   "version": "0.2.1",
   "private": true,
-  "description": "OPC capability pack: read-only project scan CLI, MCP server and skills",
+  "description": "OPC capability pack: read-only project scan/profile detection CLI, MCP server, and project-type skills",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -10,7 +10,11 @@
   },
   "bin": {
     "opc-project-scan": "dist/cli/project-scan.js",
-    "opc-projects-mcp": "dist/mcp/server.js"
+    "opc-project-profile": "dist/cli/project-profile.js",
+    "opc-projects-mcp": "dist/mcp/server.js",
+    "opc-game-doctor": "dist/cli/game-doctor.js",
+    "opc-game-deploy": "dist/cli/game-deploy.js",
+    "opc-agent-doctor": "dist/cli/agent-doctor.js"
   },
   "files": [
     "dist/",

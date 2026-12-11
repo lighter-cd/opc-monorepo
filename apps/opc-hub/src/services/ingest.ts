@@ -129,6 +129,10 @@ export class IngestService {
           deviceId,
           kind: str(raw['kind']) ?? 'unknown',
           state: 'pending',
+          requestState: 'pending',
+          responseStatus: null,
+          errorCode: null,
+          resultSeq: null,
           turnId: str(raw['turnId']) ?? null,
           expiresAt: str(raw['expiresAt']) ?? null,
           payload: isRecord(raw['payload']) ? raw['payload'] : {},
@@ -138,7 +142,13 @@ export class IngestService {
           updatedAt: at,
         });
         this.tasks.appendFor(deviceId, taskId, 'task_interaction_request', raw, at);
-        this.hub.publish('interaction', { taskId, requestId, deviceId, state: 'pending' });
+        this.hub.publish('interaction', {
+          taskId,
+          requestId,
+          deviceId,
+          state: 'pending',
+          requestState: 'pending',
+        });
         return;
       }
       case 'task_interaction_result': {
@@ -149,12 +159,33 @@ export class IngestService {
         const previous = this.store
           .listInteractions(taskId)
           .find((item) => item.requestId === requestId);
+        const state = str(raw['state']) ?? 'failed';
+        const requestState =
+          str(raw['requestState']) ??
+          (state === 'accepted' || state === 'declined'
+            ? 'resolved'
+            : state === 'cancelled' || state === 'expired' || state === 'failed'
+              ? state
+              : previous?.requestState ?? 'failed');
+        const resultSeq = num(raw['resultSeq']) ?? previous?.resultSeq ?? null;
+        if (
+          previous?.resultSeq !== null &&
+          previous?.resultSeq !== undefined &&
+          resultSeq !== null &&
+          resultSeq < previous.resultSeq
+        ) {
+          return;
+        }
         this.store.saveInteraction({
           requestId,
           taskId,
           deviceId,
           kind: previous?.kind ?? 'unknown',
-          state: str(raw['state']) ?? 'failed',
+          state,
+          requestState,
+          responseStatus: str(raw['responseStatus']) ?? null,
+          errorCode: str(raw['errorCode']) ?? null,
+          resultSeq,
           turnId: previous?.turnId ?? null,
           expiresAt: previous?.expiresAt ?? null,
           payload: previous?.payload ?? {},
@@ -172,7 +203,8 @@ export class IngestService {
           taskId,
           requestId,
           deviceId,
-          state: str(raw['state']) ?? 'failed',
+          state,
+          requestState,
         });
         return;
       }

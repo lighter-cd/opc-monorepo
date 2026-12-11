@@ -1,0 +1,24 @@
+<?php
+/**
+ * ThinkPHP 8 Logging Configuration
+ *
+ * MUST use absolute path and realtime_write for Docker compatibility.
+ * Absolute path avoids empty resolution of runtime_path() during config loading.
+ */
+return [
+    'default'  => 'file',
+    'channels' => [
+        'file' => [
+            'type'           => 'file',
+            'path'           => '/var/www/html/runtime/log/',
+            'single'         => false,
+            'file_size'      => 2097152,
+            'apart_level'    => ['error', 'warning', 'info'],
+            'max_files'      => 30,
+            'json'           => true,
+            'format'         => '[%s][%s] %s',
+            'realtime_write' => true,
+            'level'          => ['error', 'warning', 'info', 'notice', 'debug'],
+        ],
+    ],
+];

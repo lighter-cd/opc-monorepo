@@ -1,5 +1,6 @@
 import type { Config } from '../config.js';
 import { PUBLIC_CODES, PublicError } from '../errors.js';
+import { isRecord } from '../protocol/guards.js';
 import type {
   CancelTaskCommand,
   DownstreamMessage,
@@ -7,6 +8,7 @@ import type {
   PermissionMode,
   RunTaskCommand,
   ScanCommand,
+  TaskInteractionResponseCommand,
   TaskSnapshotMessage,
   TaskStatusMessage,
 } from '../protocol/types.js';
@@ -39,6 +41,16 @@ export interface DispatchInput {
   serviceToken?: string;
   taskKind?: string;
   metadata?: Record<string, unknown>;
+}
+
+export interface InteractionResponseInput {
+  taskId: string;
+  requestId: string;
+  state: 'accepted' | 'declined' | 'cancelled';
+  payload?: Record<string, unknown>;
+  /** 幂等键；缺省由 hub 生成。重试时应复用同一个值。 */
+  responseId?: string;
+  respondedBy?: string;
 }
 
 function isTerminal(status: string): boolean {
@@ -168,6 +180,70 @@ export class TaskService {
     const command: CancelTaskCommand = { type: 'cancel_task', taskId };
     this.requireSender().send(task.deviceId, command);
     return { task, alreadySettled: false };
+  }
+
+  respondInteraction(input: InteractionResponseInput): { responseId: string } {
+    const task = this.store.getTask(input.taskId);
+    if (!task) throw new PublicError(404, PUBLIC_CODES.notFound, '任务不存在');
+    if (isTerminal(task.status)) {
+      throw new PublicError(409, PUBLIC_CODES.conflict, '任务已结束，不能再响应交互');
+    }
+    const interaction = this.store.getInteraction(input.taskId, input.requestId);
+    if (!interaction) throw new PublicError(404, PUBLIC_CODES.notFound, '交互不存在');
+    if (interaction.deviceId !== task.deviceId) {
+      throw new PublicError(404, PUBLIC_CODES.notFound, '交互不属于该任务');
+    }
+    const terminalRequestStates = new Set(['resolved', 'failed', 'expired', 'cancelled']);
+    if (interaction.requestState && terminalRequestStates.has(interaction.requestState)) {
+      throw new PublicError(
+        409,
+        PUBLIC_CODES.conflict,
+        interaction.errorCode
+          ? `交互已结束：${interaction.errorCode}`
+          : `交互已结束：${interaction.requestState}`,
+      );
+    }
+    if (interaction.requestState === 'submitting') {
+      throw new PublicError(409, PUBLIC_CODES.conflict, '交互正在提交，请等待 bridge 确认');
+    }
+    const device = this.devices.get(task.deviceId);
+    if (!device?.online) throw new PublicError(409, PUBLIC_CODES.deviceOffline, '设备当前不在线');
+
+    const payload = input.payload;
+    if (input.state === 'accepted') {
+      if (interaction.kind === 'permission') {
+        const optionId = typeof payload?.['optionId'] === 'string' ? payload['optionId'].trim() : '';
+        if (!optionId) {
+          throw new PublicError(400, PUBLIC_CODES.invalidRequest, '选择权限时必须提供 optionId');
+        }
+      } else if (interaction.kind === 'form') {
+        if (!isRecord(payload?.['content'])) {
+          throw new PublicError(400, PUBLIC_CODES.invalidRequest, '提交表单时必须提供 content 对象');
+        }
+      }
+    }
+
+    const given = input.responseId?.trim();
+    if (given && given.length > 128) {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'responseId 过长');
+    }
+    const responseId = given || randomId('rs_', 16);
+    const respondedBy = input.respondedBy?.trim();
+    if (respondedBy && respondedBy.length > 128) {
+      throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'respondedBy 过长');
+    }
+    const command: TaskInteractionResponseCommand = {
+      type: 'task_interaction_response',
+      taskId: input.taskId,
+      requestId: input.requestId,
+      responseId,
+      state: input.state,
+      ...(payload !== undefined ? { payload } : {}),
+      ...(respondedBy ? { respondedBy } : {}),
+    };
+    const sent = this.requireSender().send(task.deviceId, command);
+    if (!sent) throw new PublicError(409, PUBLIC_CODES.deviceOffline, '设备连接不可写，交互未下发');
+    return { responseId };
   }
 
   scan(deviceId: string): string {
@@ -544,6 +620,36 @@ export class TaskService {
           400,
           PUBLIC_CODES.sessionNotContinuable,
           `${input.agentType} 是 single-turn，不能开 conversation`,
+        );
+      }
+    }
+    if (input.allowInteractive === true) {
+      if (!this.devices.hasCapability(device, 'task-interaction')) {
+        throw new PublicError(
+          400,
+          PUBLIC_CODES.capabilityMissing,
+          '该 bridge 未声明 task-interaction 能力，不能开启交互',
+        );
+      }
+      if (device.execution?.interactionEnabled !== true) {
+        throw new PublicError(
+          400,
+          PUBLIC_CODES.capabilityMissing,
+          '该 bridge 未开启 interaction_enabled，不能开启交互',
+        );
+      }
+      if (input.permissionMode === 'full') {
+        throw new PublicError(
+          400,
+          PUBLIC_CODES.invalidRequest,
+          'full 权限模式与交互暂不兼容：请改用 default，或关闭交互',
+        );
+      }
+      if (!input.prompt?.trim()) {
+        throw new PublicError(
+          400,
+          PUBLIC_CODES.invalidRequest,
+          '开启交互需要 prompt（bridge 会使用 ACP 通道）',
         );
       }
     }

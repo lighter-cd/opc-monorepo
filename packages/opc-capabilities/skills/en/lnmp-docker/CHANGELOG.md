@@ -1,0 +1,25 @@
+# CHANGELOG
+- 2026-07-01 v25: Clarified the `test` service's role in Docker target isolation in `docker-compose.template.yml`. Expanded the comment to state that `profiles: [test]` keeps the unit-test container out of the default `up -d` set (so API/page phases start only the app stack), and that the unit phase reaches it explicitly via `docker compose --profile test run --rm test`.
+- 2026-07-01 v24: Documented the **backend root** convention at the top of the SOP. The full LNMP stack (`docker-compose.yml`, `src/`, `docker/`, `.env`, and the co-located test suites) is generated in the repository root for a single-stack project, or in the `backend/` directory for a full-stack monorepo (backend separated from `frontend/`/`mobile/`), so the `test` service's `./unit_tests` mount and sibling test dirs resolve relative to that same directory.
+- 2026-06-26 v23: Translate all 6 reference documents in `references/` to Chinese (461 lines total), consistent with Chinese SKILL.md and examples.
+- 2026-06-26 v22: Fix `start_with_request=yes` default value error in `examples/xdebug.ini` (changed to `trigger` on-demand to avoid performance impact of triggering Xdebug on every request); fix risk of infinite blocking in `examples/entrypoint.sh` MySQL healthcheck wait loop (added `MAX_RETRIES` and `MYSQL_WAIT_RETRIES` configurable variables).
+- 2026-06-26 v21: Fix missing Read directives across all SOP steps (9 locations); all steps now explicitly guide the model to read corresponding templates and reference files before generation; fix bug where `docker/mysql/init.sql` was incorrectly marked as a directory in Step 2.2; add output quality evaluation cases (`evals/evals.json`, 4 scenarios with 33 assertions).
+- 2026-06-26 v20: Fix SKILL.md frontmatter parsing issue (license comments moved after `---` delimiter), optimize skill description for trigger recall. Create 22 trigger evaluation cases (`evals/trigger_evals.json`). Add real skill detection tools (`tools/run_eval_real.py`, `tools/run_loop_real.py`), adapted for DeepSeek/GLM and other non-Claude models. Trigger test results: 82% overall pass rate (should-trigger 8/12, should-not-trigger 10/10), 100% precision.
+- 2026-05-30 v19: add test service to docker-compose.dev.yml
+- 2026-05-29 v17: add cron template file
+- 2026-05-29 v16: a work version for xdebug
+- 2026-05-29 v15: refactor SKILL.md to be under 200 lines
+- 2026-05-29 v14: how all skills should safely modify `.gitignore`
+- 2026-05-29 v13: fix Development Mode with Xdebug
+- 2026-05-28 v12: Add a .dockerignore rule
+- 2026-05-28 v11: Development Mode with Xdebug
+- 2026-05-28 v10: PHP Runtime Data Volumes
+- 2026-05-22 v9: restore MIRROR vars
+- 2026-05-21 v8: ${NGINX_PORT:-80} as default. remove .env.example file.
+- 2026-05-21 v7: add lnmp_test skill references
+- 2026-05-21 v6: Project Directory Structure must have a `src/` directory
+- 2026-05-21 v5: add test service infrastructure 
+- 2026-05-19 v4: add --skip-ssl flag to skill.md 's 
+- 2026-05-19 v3: add crontab to php services
+- 2026-05-19 v2: add custom image name for nginx & php services
+- 2026-05-18 v1: initial version

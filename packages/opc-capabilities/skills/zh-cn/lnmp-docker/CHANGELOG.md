@@ -1,0 +1,25 @@
+# CHANGELOG
+- 2026-07-01 v25: 在 `docker-compose.template.yml` 中明确了 `test` service 在 Docker target 隔离中的角色。扩展注释说明 `profiles: [test]` 将单元测试容器排除在默认 `up -d` 集合之外（因此 API/页面阶段只启动 app stack），单元阶段通过 `docker compose --profile test run --rm test` 显式调用它。
+- 2026-07-01 v24: 在 SOP 顶部记录了 **backend root** 约定。完整的 LNMP 栈（`docker-compose.yml`、`src/`、`docker/`、`.env` 以及同级的测试套件）生成在仓库根目录（单栈项目）或 `backend/` 目录（full-stack monorepo，后端与 `frontend/`/`mobile/` 分离），以确保 `test` service 的 `./unit_tests` 挂载和同级测试目录相对于同一目录解析。
+- 2026-06-26 v23: 将 `references/` 目录下全部 6 个参考文档翻译为中文（共 461 行），与技能的中文 SKILL.md 和示例保持一致。
+- 2026-06-26 v22: 修复 `examples/xdebug.ini` 中 `start_with_request=yes` 默认值错误（改为 `trigger` 按需触发，避免每个请求都触发 Xdebug 的性能问题）；修复 `examples/entrypoint.sh` 中 MySQL 健康检查等待循环缺少超时/计数器导致永久阻塞的风险（新增 `MAX_RETRIES` 和 `MYSQL_WAIT_RETRIES` 可配置变量）。
+- 2026-06-26 v21: 修复 SOP 中各步骤缺失的 Read 指令（共 9 处），现在所有步骤均显式引导模型先读取对应模板与 reference 文件再生成；修正第 2.2 步中 `docker/mysql/init.sql` 被错误标注为目录的 bug；新增输出质量评估用例（`evals/evals.json`，4 个场景共 50 条断言）。，现在所有步骤均显式引导模型先读取对应模板与 reference 文件再生成；修正第 2.2 步中 `docker/mysql/init.sql` 被错误标注为目录的 bug；新增输出质量评估用例（`evals/evals.json`，4 个场景共 33 条断言）。
+- 2026-06-26 v20: 修复 SKILL.md frontmatter 解析问题（许可证注释移至 `---` 分隔符之后），优化 skill 描述以提高触发召回率。创建 22 条中文触发评估用例（`evals/trigger_evals.json`）。新增真实 Skill 检测工具（`tools/run_eval_real.py`、`tools/run_loop_real.py`），适配 DeepSeek/GLM 等非 Claude 模型。触发测试结果：总通过率 82%（应触发 8/12、不应触发 10/10），精确度 100%。
+- 2026-05-30 v19: add test service to docker-compose.dev.yml
+- 2026-05-29 v17: add cron template file
+- 2026-05-29 v16: a work version for xdebug
+- 2026-05-29 v15: refactor SKILL.md to be under 200 lines
+- 2026-05-29 v14: how all skills should safely modify `.gitignore`
+- 2026-05-29 v13: fix Development Mode with Xdebug
+- 2026-05-28 v12: Add a .dockerignore rule
+- 2026-05-28 v11: Development Mode with Xdebug
+- 2026-05-28 v10: PHP Runtime Data Volumes
+- 2026-05-22 v9: restore MIRROR vars
+- 2026-05-21 v8: ${NGINX_PORT:-80} as default. remove .env.example file.
+- 2026-05-21 v7: add lnmp_test skill references
+- 2026-05-21 v6: Project Directory Structure must have a `src/` directory
+- 2026-05-21 v5: add test service infrastructure 
+- 2026-05-19 v4: add --skip-ssl flag to skill.md 's 
+- 2026-05-19 v3: add crontab to php services
+- 2026-05-19 v2: add custom image name for nginx & php services
+- 2026-05-18 v1: initial version

@@ -28,6 +28,8 @@ if (cmd === 'status') {
   console.log('OPC_DEPLOY ' + JSON.stringify({ phase: 'done', ok: true }));
 } else if (cmd === 'scan') {
   console.log(JSON.stringify({ ok: true, command: 'scan', result: { kind: 'scan', projects: [] } }));
+} else if (cmd === 'profile') {
+  console.log(JSON.stringify({ ok: true, command: 'profile', result: { project: process.argv[process.argv.indexOf('--project') + 1], profile: 'web-h5-php' } }));
 } else if (cmd === 'forget') {
   console.log(JSON.stringify({ ok: true, command: 'forget', result: { kind: 'forget', apply: process.argv.includes('--apply'), allow: process.env.OPC_ALLOW_APPLY_FORGET === '1' } }));
 } else {
@@ -47,7 +49,7 @@ describe('agent-bridge opc plugin methods', () => {
     expect(() => normalizeOptions({})).toThrow(/maintainer_dir/);
   });
 
-  it('runs status, install, scan and forget through opc-maintain', async () => {
+  it('runs status, install, scan, profile and forget through opc-maintain', async () => {
     const maintainerDir = await makeMaintainer();
     const methods = createOpcMethods({
       maintainerDir,
@@ -69,6 +71,13 @@ describe('agent-bridge opc plugin methods', () => {
 
     const scan = await methods.invoke('projects.scan', {}, context);
     expect(scan).toMatchObject({ ok: true, result: { kind: 'scan' } });
+
+    const profile = await methods.invoke(
+      'projects.profile',
+      { project: maintainerDir },
+      context,
+    );
+    expect(profile).toMatchObject({ ok: true, result: { profile: 'web-h5-php' } });
 
     const forget = await methods.invoke(
       'projects.forget',

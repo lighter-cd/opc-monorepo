@@ -72,7 +72,7 @@ export default defineConfig({
         {
           label: 'Get started',
           translations: { 'zh-CN': '开始使用' },
-          items: ['quickstart', 'cli', 'architecture'],
+          items: ['quickstart', 'cli', 'architecture', 'concepts/execution-channels'],
         },
         {
           label: 'Protocol',

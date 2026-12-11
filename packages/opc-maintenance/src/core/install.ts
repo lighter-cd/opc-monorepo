@@ -16,7 +16,7 @@ import type {
   Manifest,
   RollbackResult,
 } from './types.js';
-import { readManifest, verifyManifest } from './manifest.js';
+import { capabilityPathForLocale, readManifest, verifyManifest } from './manifest.js';
 import { composePacks } from './compose.js';
 import { readStatus, statusPath } from './status.js';
 import { exists, isDirectory, sanitizeRef, expandHome, readPackageVersion } from '../util/fs.js';
@@ -32,6 +32,12 @@ export interface InstallOptions {
   force?: boolean;
   expectedCommit?: string;
   targets?: string;
+  /** 能力 profile；缺省安装 manifest 中全部能力。 */
+  profile?: string;
+  /** 精确能力 ID 列表（优先于 profile）；由 project-profile 检测结果给出。 */
+  capabilities?: string[];
+  /** skill 语言；缺省使用 capability.path。 */
+  locale?: string;
   nodePath?: string;
   /** 额外能力包目录；存在时与 repoRoot 组合安装。 */
   packs?: string[];
@@ -143,15 +149,44 @@ function parseTargets(targets: string | undefined, detected: string[]): {
   };
 }
 
+function selectCapabilities(
+  manifest: Manifest,
+  profileId: string | undefined,
+  capabilityIds?: string[],
+): Manifest['capabilities'] {
+  const explicit = capabilityIds?.filter(Boolean) ?? [];
+  if (explicit.length === 0 && !profileId) return manifest.capabilities;
+  let selected: string[];
+  if (explicit.length > 0) {
+    const known = new Set(manifest.capabilities.map((capability) => capability.id));
+    for (const id of explicit) {
+      if (!known.has(id)) throw new Error(`未知能力：${id}`);
+    }
+    selected = explicit;
+  } else {
+    const profile = manifest.profiles?.[profileId as string];
+    if (!profile) throw new Error(`未知能力 profile：${profileId}`);
+    selected = profile.capabilities;
+  }
+  const wanted = new Set(selected);
+  // CLI/MCP 是通用工具，不随项目类型裁剪；skill 只安装 profile 选中的。
+  return manifest.capabilities.filter(
+    (capability) =>
+      capability.kind !== 'skill' || capability.id === 'project-discovery' || wanted.has(capability.id),
+  );
+}
+
 async function applyTargets(options: {
   releaseDir: string;
   manifest: Manifest;
+  capabilities: Manifest['capabilities'];
   opcHomeDir: string;
   userHome: string;
   targets: string | undefined;
   nodePath: string;
   scope: InstallScope;
   projectDir: string;
+  locale?: string;
 }): Promise<ApplyResult> {
   const detected: string[] = [];
   for (const adapter of ASSISTANT_ADAPTERS) {
@@ -164,7 +199,7 @@ async function applyTargets(options: {
   if (selection.cli) {
     const binDir = join(options.opcHomeDir, 'bin');
     await mkdir(binDir, { recursive: true });
-    for (const capability of options.manifest.capabilities) {
+    for (const capability of options.capabilities) {
       if (capability.kind !== 'cli' || !capability.entry) continue;
       const target = join(options.releaseDir, capability.entry);
       try {
@@ -183,10 +218,10 @@ async function applyTargets(options: {
     }
   }
 
-  const skillCapabilities = options.manifest.capabilities.filter(
+  const skillCapabilities = options.capabilities.filter(
     (capability) => capability.kind === 'skill' && capability.path,
   );
-  const mcpCapability = options.manifest.capabilities.find(
+  const mcpCapability = options.capabilities.find(
     (capability) => capability.kind === 'mcp' && capability.entry,
   );
   const serverPath = mcpCapability
@@ -202,7 +237,10 @@ async function applyTargets(options: {
     const installed: InstalledAssistantStatus = { skills: [] };
     for (const capability of skillCapabilities) {
       const skillName = capability.id;
-      const source = join(options.releaseDir, capability.path as string);
+      const source = join(
+        options.releaseDir,
+        capabilityPathForLocale(capability, options.locale) ?? (capability.path as string),
+      );
       const result = await adapter.installSkill(options.userHome, skillName, source, {
         scope: options.scope,
         projectDir: options.projectDir,
@@ -241,6 +279,7 @@ async function applyTargets(options: {
 
 function statusFor(options: {
   manifest: Manifest;
+  capabilities: Manifest['capabilities'];
   releaseDir: string;
   targets: ApplyResult;
   installedAt: string;
@@ -249,9 +288,13 @@ function statusFor(options: {
   commit?: string;
   ref?: string;
   previous?: InstalledStatus | null;
+  profile?: string;
+  locale?: string;
 }): InstalledStatus {
-  const entries = options.manifest.capabilities
-    .map((capability) => capability.entry ?? capability.path)
+  const entries = options.capabilities
+    .map((capability) =>
+      capability.entry ?? capabilityPathForLocale(capability, options.locale) ?? capability.path,
+    )
     .filter((value): value is string => Boolean(value));
   const commit = options.commit ?? options.manifest.commit;
   return {
@@ -264,6 +307,8 @@ function statusFor(options: {
     installedAt: options.installedAt,
     scope: options.scope,
     ...(options.scope === 'project' ? { projectDir: options.projectDir } : {}),
+    ...(options.profile ? { profile: options.profile } : {}),
+    ...(options.locale ? { locale: options.locale } : {}),
     targets: { cli: options.targets.cli, assistants: options.targets.assistants },
     capabilities: entries,
     minNode: options.manifest.minNode,
@@ -334,6 +379,8 @@ export async function installCapabilities(options: InstallOptions): Promise<Inst
         release: manifest.release,
         scope,
         ...(scope === 'project' ? { projectDir } : {}),
+        ...(options.profile ? { profile: options.profile } : {}),
+        ...(options.locale ? { locale: options.locale } : {}),
       }),
     );
     const composed = extraPacks.length > 0;
@@ -378,21 +425,25 @@ export async function installCapabilities(options: InstallOptions): Promise<Inst
         await copyRelease(repoRoot, releaseDir);
       }
     }
+    const selectedCapabilities = selectCapabilities(manifest, options.profile, options.capabilities);
     emit(JSON.stringify({ phase: 'release', ok: true, releaseDir }));
     const currentMode = await switchCurrent(opcHomeDir, releaseDir);
     emit(JSON.stringify({ phase: 'switch', ok: true, mode: currentMode }));
     const applied = await applyTargets({
       releaseDir,
       manifest,
+      capabilities: selectedCapabilities,
       opcHomeDir,
       userHome,
       targets: options.targets,
       nodePath: options.nodePath ?? process.execPath,
       scope,
       projectDir,
+      ...(options.locale ? { locale: options.locale } : {}),
     });
     const status = statusFor({
       manifest,
+      capabilities: selectedCapabilities,
       releaseDir,
       targets: applied,
       installedAt: now(),
@@ -401,6 +452,8 @@ export async function installCapabilities(options: InstallOptions): Promise<Inst
       commit: options.expectedCommit ?? manifest.commit,
       ref: options.ref,
       previous: existing,
+      ...(options.profile ? { profile: options.profile } : {}),
+      ...(options.locale ? { locale: options.locale } : {}),
     });
     await writeJsonAtomic(statusPath(opcHomeDir), status);
     emit(
@@ -469,19 +522,23 @@ export async function rollbackCapabilities(options: {
   const manifest = await readManifest(releaseDir);
   if (!manifest) throw new Error(`release 缺少 manifest：${releaseDir}`);
   const assistantIds = previous ? Object.keys(previous.targets.assistants) : [];
+  const selectedCapabilities = selectCapabilities(manifest, previous?.profile);
   const applied = await applyTargets({
     releaseDir,
     manifest,
+    capabilities: selectedCapabilities,
     opcHomeDir,
     userHome,
     targets: assistantIds.length > 0 ? ['cli', ...assistantIds].join(',') : 'auto',
     nodePath: options.nodePath ?? process.execPath,
     scope,
     projectDir,
+    ...(previous?.locale ? { locale: previous.locale } : {}),
   });
   const now = options.now ?? (() => new Date().toISOString());
   const status = statusFor({
     manifest,
+    capabilities: selectedCapabilities,
     releaseDir,
     targets: applied,
     installedAt: now(),
@@ -490,6 +547,8 @@ export async function rollbackCapabilities(options: {
     commit: /^[0-9a-f]{7,40}$/.test(targetName) ? targetName : manifest.commit,
     ref: manifest.ref,
     previous,
+    ...(previous?.profile ? { profile: previous.profile } : {}),
+    ...(previous?.locale ? { locale: previous.locale } : {}),
   });
   await writeJsonAtomic(statusPath(opcHomeDir), status);
   emit(JSON.stringify({ phase: 'switch', ok: true, mode: currentMode }));

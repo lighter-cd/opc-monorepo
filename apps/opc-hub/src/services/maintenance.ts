@@ -33,6 +33,13 @@ interface PendingMaintenance {
   timer: NodeJS.Timeout;
 }
 
+interface PendingInvocation {
+  deviceId: string;
+  resolve: (result: unknown) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
 function requiresApproval(method: string, params: Record<string, unknown>): boolean {
   if (method === 'capabilities.install' || method === 'capabilities.rollback') return true;
   if (method === 'projects.forget' && params['apply'] === true) return true;
@@ -90,6 +97,18 @@ function validateParams(method: string, params: Record<string, unknown>): void {
       }
       optionalString(params, 'project');
       optionalString(params, 'targets', 256);
+      optionalString(params, 'profile', 128);
+      const capabilities = params['capabilities'];
+      if (
+        capabilities !== undefined &&
+        (!Array.isArray(capabilities) || capabilities.some((item) => typeof item !== 'string'))
+      ) {
+        throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'capabilities 必须是字符串数组');
+      }
+      const locale = optionalString(params, 'locale', 16);
+      if (locale !== undefined && locale !== 'zh-cn' && locale !== 'en') {
+        throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'locale 必须是 zh-cn 或 en');
+      }
       if (params['force'] !== undefined && typeof params['force'] !== 'boolean') {
         throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'force 必须是布尔值');
       }
@@ -111,6 +130,13 @@ function validateParams(method: string, params: Record<string, unknown>): void {
         (typeof params['maxProjects'] !== 'number' || !Number.isInteger(params['maxProjects']))
       ) {
         throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'maxProjects 必须是整数');
+      }
+      return;
+    }
+    case 'projects.profile': {
+      const project = optionalString(params, 'project');
+      if (!project || (!project.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(project))) {
+        throw new PublicError(400, PUBLIC_CODES.invalidRequest, 'project 必须是绝对路径');
       }
       return;
     }
@@ -140,6 +166,7 @@ function validateParams(method: string, params: Record<string, unknown>): void {
 export class MaintenanceService {
   private sender: DownstreamSender | null = null;
   private readonly pending = new Map<string, PendingMaintenance>();
+  private readonly invocations = new Map<string, PendingInvocation>();
   private readonly lastAutoScan = new Map<string, number>();
 
   constructor(
@@ -309,7 +336,85 @@ export class MaintenanceService {
     return record;
   }
 
+  /**
+   * 只读插件调用：不落 maintenance 记录，直接等待 plugin_result。
+   * 仅用于 projects.profile 这类 device:read 方法。
+   */
+  invokeReadOnly(
+    deviceId: string,
+    method: string,
+    params: Record<string, unknown> = {},
+    requestedTimeoutMs?: number,
+  ): Promise<unknown> {
+    const device = this.devices.get(deviceId);
+    if (!device) throw new PublicError(404, PUBLIC_CODES.notFound, '设备不存在');
+    if (!device.online) throw new PublicError(409, PUBLIC_CODES.deviceOffline, '设备当前不在线');
+    const plugin = device.plugins.find(
+      (item) => item.id === PLUGIN_ID && item.version === PLUGIN_VERSION,
+    );
+    if (!plugin) throw new PublicError(409, PUBLIC_CODES.capabilityMissing, '设备未声明 opc 维护扩展');
+    if (!plugin.methods.includes(method)) {
+      throw new PublicError(400, 'method_not_supported', `设备未启用维护方法：${method}`);
+    }
+    if (!this.sender?.isOnline(deviceId)) {
+      throw new PublicError(409, PUBLIC_CODES.deviceOffline, 'WebSocket 尚未就绪');
+    }
+    validateParams(method, params);
+    const timeoutMs = Math.max(
+      5_000,
+      Math.min(requestedTimeoutMs ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS),
+    );
+    const requestId = randomId('preq_', 8);
+    const command: PluginCommand = {
+      type: 'plugin',
+      plugin: PLUGIN_ID,
+      pluginVersion: PLUGIN_VERSION,
+      pluginMethod: method,
+      requestId,
+      params,
+      timeoutMs,
+      requestedBy: 'opc-hub',
+      purpose: 'read-only',
+    };
+    return new Promise<unknown>((resolvePromise, rejectPromise) => {
+      const timer = setTimeout(() => {
+        this.invocations.delete(requestId);
+        rejectPromise(new PublicError(504, 'maintenance_timeout', '维护命令超时'));
+      }, timeoutMs);
+      timer.unref();
+      this.invocations.set(requestId, {
+        deviceId,
+        resolve: resolvePromise,
+        reject: rejectPromise,
+        timer,
+      });
+      const sent = this.sender?.send(deviceId, command) ?? false;
+      if (!sent) {
+        clearTimeout(timer);
+        this.invocations.delete(requestId);
+        rejectPromise(new PublicError(409, PUBLIC_CODES.deviceOffline, '维护请求未写入设备连接'));
+      }
+    });
+  }
+
   handleResult(deviceId: string, message: PluginResultMessage): boolean {
+    const invocation = this.invocations.get(message.requestId);
+    if (invocation) {
+      if (invocation.deviceId !== deviceId) return false;
+      clearTimeout(invocation.timer);
+      this.invocations.delete(message.requestId);
+      if (message.ok) invocation.resolve(message.result);
+      else {
+        invocation.reject(
+          new PublicError(
+            502,
+            message.error?.code ?? 'maintenance_failed',
+            message.error?.message ?? '维护命令失败',
+          ),
+        );
+      }
+      return true;
+    }
     const entry = this.pending.get(message.requestId);
     if (!entry || entry.deviceId !== deviceId) return false;
     clearTimeout(entry.timer);
@@ -498,6 +603,12 @@ export class MaintenanceService {
   }
 
   cancelDevice(deviceId: string, reason: string): void {
+    for (const [requestId, entry] of this.invocations) {
+      if (entry.deviceId !== deviceId) continue;
+      clearTimeout(entry.timer);
+      this.invocations.delete(requestId);
+      entry.reject(new PublicError(409, PUBLIC_CODES.deviceOffline, reason));
+    }
     for (const [requestId, entry] of this.pending) {
       if (entry.deviceId !== deviceId) continue;
       clearTimeout(entry.timer);

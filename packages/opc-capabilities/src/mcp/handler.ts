@@ -4,6 +4,9 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanProjects } from '../core/scan/index.js';
+import { detectProjectProfile } from '../core/profile/detect.js';
+import { doctorGame } from '../core/doctor/game.js';
+import { doctorAgent } from '../core/doctor/agent.js';
 import { exists, expandHome, isDirectory, opcHome, readJson, readPackageVersion } from '../util/fs.js';
 
 /**
@@ -103,6 +106,45 @@ export const TOOLS = [
     description: '读取当前安装根的 installed.json，返回 OPC 能力层安装状态。',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'detect_project_profile',
+    description:
+      '只读检测项目类型（PHP 后端、Web/H5 前端等），推荐 OPC 能力 profile 与 skills。不写文件。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: '项目绝对路径' },
+      },
+      required: ['project'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'game_doctor',
+    description:
+      '只读诊断 PixiJS H5/微信小游戏/抖音小游戏：版本、adapter 顺序、game.json、unsafe-eval、Intl、包体/分包和上传工具。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: '项目绝对路径' },
+      },
+      required: ['project'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'agent_doctor',
+    description:
+      '只读诊断 Node/TypeScript Agent 应用：TypeScript strict、Claude Agent SDK、MCP SDK、服务端入口、.env 边界、bypassPermissions、WSS、测试与迁移。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: '项目绝对路径' },
+      },
+      required: ['project'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function textResult(value: unknown): unknown {
@@ -128,6 +170,27 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
   if (name === 'capability_status') {
     const report = await inspectInstallStatus(currentOpcHome());
     return textResult(report);
+  }
+  if (name === 'detect_project_profile') {
+    const project = args['project'];
+    if (typeof project !== 'string' || project.trim() === '') {
+      throw new Error('project 必须是非空字符串');
+    }
+    return textResult(await detectProjectProfile(project));
+  }
+  if (name === 'game_doctor') {
+    const project = args['project'];
+    if (typeof project !== 'string' || project.trim() === '') {
+      throw new Error('project 必须是非空字符串');
+    }
+    return textResult(await doctorGame(project));
+  }
+  if (name === 'agent_doctor') {
+    const project = args['project'];
+    if (typeof project !== 'string' || project.trim() === '') {
+      throw new Error('project 必须是非空字符串');
+    }
+    return textResult(await doctorAgent(project));
   }
   throw new Error(`未知工具：${name}`);
 }

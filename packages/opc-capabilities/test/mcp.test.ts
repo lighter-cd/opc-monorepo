@@ -33,7 +33,38 @@ describe('opc-projects MCP', () => {
 
     const listed = await handleRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = (listed?.result as { tools: Array<{ name: string }> }).tools;
-    expect(tools.map((tool) => tool.name)).toEqual(['scan_projects', 'capability_status']);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'scan_projects',
+      'capability_status',
+      'detect_project_profile',
+      'game_doctor',
+      'agent_doctor',
+    ]);
+  });
+
+  it('runs agent_doctor through MCP', async () => {
+    const home = await makeHome();
+    await writeFile(
+      join(home, 'package.json'),
+      JSON.stringify({
+        dependencies: { fastify: '^5.0.0', '@anthropic-ai/claude-agent-sdk': '^0.3.300' },
+        devDependencies: { typescript: '^5.9.0' },
+      }),
+    );
+    await writeFile(join(home, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}\n');
+    await mkdir(join(home, 'src'), { recursive: true });
+    await writeFile(join(home, 'src', 'server.ts'), 'export const app = {};\n');
+
+    const called = await handleRequest({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: { name: 'agent_doctor', arguments: { project: home } },
+    });
+    const content = (called?.result as { content: Array<{ text: string }> }).content;
+    const report = JSON.parse(content[0]?.text ?? '{}') as { profile: string; summary: { error: number } };
+    expect(report.profile).toBe('node-ts-agent-web');
+    expect(report.summary.error).toBe(0);
   });
 
   it('reads v2 installed.json without an installer', async () => {

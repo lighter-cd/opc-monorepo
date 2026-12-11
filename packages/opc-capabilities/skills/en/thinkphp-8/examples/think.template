@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+/**
+ * ThinkPHP 8 CLI Entry Point
+ */
+namespace think;
+
+require __DIR__ . '/vendor/autoload.php';
+
+(new App())->console->run();

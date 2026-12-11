@@ -1,0 +1,207 @@
+#!/bin/bash
+###############################################################################
+# {{PROJECT_NAME}} — API Test Runner (backend-apitest phase)
+#
+# Discovers and runs API functional test scripts (API_tests/*_test.sh).
+# Auto-starts Docker environment if docker-compose.yml exists and the
+# application is not running.
+#
+# Can be used standalone or merged into a multi-phase run_tests.sh.
+#
+# Usage:
+#   ./run_tests.sh [--api [script.sh]] [--dev|--prod] [--help]
+#
+#   --api [script.sh]   Run API tests (optionally a specific script).
+#   --dev               Use dev Docker environment (docker-compose.dev.yml).
+#   --prod              Use production Docker environment (default).
+#   --help              Show help.
+###############################################################################
+set -uo pipefail
+
+# ---- Auto-load .env ----
+if [ -z "${PROJECT_NAME:-}" ] && [ -f .env ]; then
+    set -a; source .env; set +a
+fi
+
+# ---- Defaults ----
+ENV_MODE="${ENV_MODE:-prod}"
+API_FILTER="${API_FILTER:-}"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --help) echo "Usage: $0 [--api [script.sh]] [--dev|--prod] [--help]"; exit 0 ;;
+        --api) RUN_API=true; shift
+            [[ $# -gt 0 && "$1" != --* ]] && { API_FILTER="$1"; shift; } ;;
+        --dev) ENV_MODE=dev; shift ;;
+        --prod) ENV_MODE=prod; shift ;;
+        *) echo "Unknown: $1"; exit 1 ;;
+    esac
+done
+
+if [ "${RUN_API:-false}" = false ]; then
+    RUN_API=true  # Default: run API tests
+fi
+
+# ---- Compose command ----
+if [ "$ENV_MODE" = "dev" ]; then
+    COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.dev.yml)
+else
+    COMPOSE=(docker compose)
+fi
+
+PROJECT_NAME="${PROJECT_NAME:-$(basename "$(pwd)")}"
+
+# ---- Colors ----
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
+
+PASSED=0; FAILED=0; SKIPPED=0; TOTAL=0
+COMPOSE_STARTED_BY_US=false
+
+cleanup_compose() {
+    if [ "$COMPOSE_STARTED_BY_US" = true ]; then
+        echo -e "${CYAN}Stopping Docker Compose environment started by test runner...${NC}"
+        "${COMPOSE[@]}" down 2>/dev/null || true
+    fi
+}
+trap cleanup_compose EXIT
+
+# ================================================================
+# Helper: Ensure backend application is running
+# ================================================================
+ensure_app_running() {
+    if [ "${_APP_CHECKED:-false}" = true ]; then return; fi
+    _APP_CHECKED=true
+
+    if ! command -v curl &>/dev/null; then
+        echo -e "${YELLOW}[SKIP] curl is not installed. Install curl to run API tests.${NC}"
+        return 1
+    fi
+
+    if curl -s -o /dev/null --max-time 3 "http://localhost:${NGINX_PORT:-8080}/login" 2>/dev/null; then
+        echo -e "${GREEN}Application is reachable at http://localhost:${NGINX_PORT:-8080}${NC}"
+        return 0
+    fi
+
+    # App not reachable — try auto-start if Docker Compose exists
+    if [ -f docker-compose.yml ]; then
+        echo -e "${YELLOW}Application not running. Starting Docker Compose environment (${ENV_MODE})...${NC}"
+        "${COMPOSE[@]}" up -d
+        COMPOSE_STARTED_BY_US=true
+        echo "Waiting for services to be ready..."
+        sleep 10
+
+        # Re-check after start
+        if curl -s -o /dev/null --max-time 5 "http://localhost:${NGINX_PORT:-8080}/login" 2>/dev/null; then
+            echo -e "${GREEN}Application started successfully.${NC}"
+            return 0
+        else
+            echo -e "${RED}[ERROR] Application failed to start after Docker Compose. Check logs.${NC}"
+            exit 1
+        fi
+    else
+        echo -e "${RED}[ERROR] Application is not running and no docker-compose.yml found.${NC}"
+        echo -e "${RED}  Start your backend server first, then re-run tests.${NC}"
+        exit 1
+    fi
+}
+
+# ================================================================
+# Helper: Run test scripts from a directory
+# ================================================================
+run_test_phase() {
+    local phase_name="$1"
+    local test_dir="$2"
+    local filter="${3:-}"
+
+    if [ ! -d "$test_dir" ]; then
+        echo -e "${YELLOW}[SKIP] ${phase_name} - Directory not found: ${test_dir}${NC}"
+        echo ""
+        return
+    fi
+
+    local test_scripts=()
+    if [ -n "$filter" ]; then
+        if [ -f "$test_dir/$filter" ]; then
+            test_scripts+=("$test_dir/$filter")
+        else
+            echo -e "${RED}[ERROR] Script not found: $test_dir/$filter${NC}"
+            return
+        fi
+    else
+        while IFS= read -r -d '' script; do
+            local script_name; script_name="$(basename "$script")"
+            if [[ "$script_name" != "helpers.sh" ]]; then
+                test_scripts+=("$script")
+            fi
+        done < <(find "$test_dir" -maxdepth 1 -name '*_test.sh' -print0 2>/dev/null)
+    fi
+
+    if [ ${#test_scripts[@]} -eq 0 ]; then
+        echo -e "${YELLOW}[SKIP] No test scripts found in ${test_dir}${NC}"
+        return
+    fi
+
+    for test_script in "${test_scripts[@]}"; do
+        local script_name; script_name="$(basename "$test_script")"
+        if [ ! -x "$test_script" ]; then
+            echo -e "${YELLOW}[SKIP] Script not executable: ${script_name}${NC}"
+            continue
+        fi
+
+        TOTAL=$((TOTAL + 1))
+        echo -e "${CYAN}Running: ${script_name}${NC}"
+        echo "------------------------------------------------------------"
+
+        local test_output test_exit
+        test_output=$("$test_script" 2>&1); test_exit=$?
+        echo "$test_output"
+
+        if [ "$test_exit" -eq 0 ]; then
+            echo -e "${GREEN}[PASS] ${script_name}${NC}"
+            PASSED=$((PASSED + 1))
+        else
+            echo -e "${RED}[FAIL] ${script_name}${NC}"
+            FAILED=$((FAILED + 1))
+        fi
+        echo ""
+    done
+}
+
+# ================================================================
+# Phase: API Tests
+# ================================================================
+echo -e "${BOLD}${YELLOW}--- API Functional Tests ---${NC}"
+echo ""
+
+if [ "$RUN_API" = true ]; then
+    if ! command -v curl &>/dev/null; then
+        echo -e "${YELLOW}[SKIP] curl is not installed on this host${NC}"
+        SKIPPED=$((SKIPPED + 1))
+    else
+        ensure_app_running
+        run_test_phase "API" "$(dirname "$0")/API_tests" "$API_FILTER"
+
+        # ---- Post-phase cleanup ----
+        if [ -f docker-compose.yml ]; then
+            "${COMPOSE[@]}" exec -T php rm -f /var/www/html/runtime/cache/rate_*.json 2>/dev/null || true
+            "${COMPOSE[@]}" exec -T mysql mysql -uroot -p"${MYSQL_ROOT_PASSWORD:-root_secret}" "${MYSQL_DATABASE:-}" \
+                -e "DELETE FROM tp_login_attempts;" 2>/dev/null || true
+        fi
+    fi
+fi
+
+# ================================================================
+# Summary
+# ================================================================
+echo -e "${BOLD}${BLUE}============================================================${NC}"
+echo -e "${BOLD}${BLUE}  API Test Summary${NC}"
+echo -e "${BOLD}${BLUE}============================================================${NC}"
+echo -e "  Passed:  ${GREEN}${PASSED}${NC}"
+echo -e "  Failed:  ${RED}${FAILED}${NC}"
+echo -e "  Skipped: ${SKIPPED}"
+echo -e "  Total:   ${TOTAL}"
+echo ""
+
+if [ "$FAILED" -gt 0 ]; then exit 1; fi
+exit 0

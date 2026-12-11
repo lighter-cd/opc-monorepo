@@ -1,0 +1,26 @@
+<?php
+/**
+ * Application Settings
+ */
+declare(strict_types=1);
+
+$env = parse_ini_file(__DIR__ . '/../.env', true) ?? [];
+
+return [
+    'displayErrorDetails' => filter_var($env['APP_DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN),
+    'logError'            => true,
+    'logErrorDetails'     => true,
+    'logger' => [
+        'name'  => 'app',
+        'path'  => __DIR__ . '/../logs/app.log',
+        'level' => \Monolog\Level::Debug,
+    ],
+    'db' => [
+        'driver'   => 'mysql',
+        'host'     => $env['DB_HOST'] ?? 'mysql',
+        'port'     => $env['DB_PORT'] ?? '3306',
+        'database' => $env['DB_DATABASE'] ?? 'app',
+        'username' => $env['DB_USERNAME'] ?? 'app',
+        'password' => $env['DB_PASSWORD'] ?? 'secret',
+    ],
+];

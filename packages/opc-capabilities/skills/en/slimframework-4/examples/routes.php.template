@@ -1,0 +1,33 @@
+<?php
+/**
+ * Route Definitions
+ *
+ * Use `:` separator for controller::method syntax.
+ * Use `-` as word separator in route paths (e.g., /api/admin/audit-logs).
+ */
+declare(strict_types=1);
+
+use Slim\App;
+use Slim\Routing\RouteCollectorProxy;
+
+return function (App $app) {
+    // =============================================
+    // Public routes (no auth required)
+    // =============================================
+    $app->get('/', \App\Controller\HomeController::class . ':index');
+    $app->post('/api/auth/login', \App\Controller\AuthController::class . ':login');
+
+    // =============================================
+    // Authenticated API routes
+    // =============================================
+    $app->group('/api', function (RouteCollectorProxy $group) {
+        $group->group('/admin', function (RouteCollectorProxy $admin) {
+            $admin->get('/dashboard', \App\Controller\Admin\DashboardController::class . ':index');
+            $admin->get('/users', \App\Controller\Admin\UserController::class . ':list');
+            $admin->post('/users', \App\Controller\Admin\UserController::class . ':create');
+            $admin->get('/users/{id:[0-9]+}', \App\Controller\Admin\UserController::class . ':get');
+            $admin->put('/users/{id:[0-9]+}', \App\Controller\Admin\UserController::class . ':update');
+            $admin->delete('/users/{id:[0-9]+}', \App\Controller\Admin\UserController::class . ':delete');
+        })->add(\App\Middleware\AuthMiddleware::class);
+    });
+};

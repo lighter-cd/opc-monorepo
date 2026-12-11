@@ -1,0 +1,27 @@
+<?php
+/**
+ * Slim 4 Front Controller — All HTTP requests enter here.
+ * Web server must rewrite all requests to this file.
+ */
+declare(strict_types=1);
+
+use Slim\Factory\AppFactory;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+// Load environment
+$env = parse_ini_file(__DIR__ . '/../.env', true) ?? [];
+
+// Create app with PHP-DI container
+$container = require __DIR__ . '/../config/dependencies.php';
+AppFactory::setContainer($container);
+$app = AppFactory::create();
+
+// Register middleware
+(require __DIR__ . '/../config/middleware.php')($app);
+
+// Register routes
+(require __DIR__ . '/../config/routes.php')($app);
+
+// Run
+$app->run();

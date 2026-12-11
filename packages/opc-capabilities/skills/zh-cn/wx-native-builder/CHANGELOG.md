@@ -1,0 +1,47 @@
+# 变更日志
+- 2026-07-03 v7：测试基础设施（Jest + miniprogram-simulate）
+  - 新增 `references/testing.md`：全面的测试指南，涵盖 Store/Service/Utils/Component/Page 测试范式、测试工具搭建、`wx` mock API 参考、常见问题及测试哲学
+  - 新增测试工具模板到 `examples/`：
+    - `jest.config.template.js` — Jest 运行器配置（使用 `/tests/` 子目录，非 `__tests__`）
+    - `tsconfig.test.template.json` — 测试用 TypeScript 配置（CommonJS 目标）
+    - `test/jest.setup.template.ts` — 全局 setup（安装 `wx` mock）
+    - `test/wx-mock.template.ts` — `wx` storage/request/UI/navigation API 的内存 Mock
+    - `test/simulate.template.ts` — 使用 `miniprogram-simulate` 渲染页面/组件的辅助函数（`loadPage`、`reinstallWxMock`）
+    - `test/types.template.d.ts` — `miniprogram-simulate` 的全局类型声明
+  - 将 `project.config.json` 提取为 `examples/project.config.template.json`（内容增多，独立模板更合理；包含 `packOptions.ignore` 排除 `tests` 文件夹）
+  - 更新 SKILL.md 中的目录结构，展示 `*/tests/` 子目录和测试工具文件
+  - 在"适用场景"中添加"编写单元和组件测试"
+  - 新增 SOP 第 5 步："编写测试（可选但推荐）"，含搭建和执行指引
+  - 更新第 6 步（自检清单），添加测试相关条目（已编写测试、`npm test` 通过、`project.config.json` 排除 `tests` 文件夹）
+  - 更新第 4 步模板引用表：项目初始化行新增 `project.config.template.json`；新增测试行
+  - 更新"协作技能"表格：`playwright-e2e` 用于在真实/模拟微信环境中进行端到端测试（与单元/组件测试互补）
+  - 理由：单元/组件测试隔离验证逻辑（快速、确定、每次提交运行）；e2e 测试整体验证应用（较慢、发布前运行）。使用两层以平衡速度与信心。
+- 2026-07-03 v6：强制统一为 miniprogram/ 子目录结构，移除扁平结构选项；指定 mobx-miniprogram@^6.12.3 和 mobx-miniprogram-bindings@^6.0.0；新增 .gitignore 模板（examples/gitignore.template）；更新 project.config.json 模板补充 packNpmManually/packNpmRelationList 字段
+- 2026-07-03 v5：渲染引擎切换（Skyline / WebView）
+  - 新增 `references/rendering-engine.md`：引擎对比、全局/逐页启用、回退步骤、`rendererOptions.skyline` 字段参考、何时选择、WebView→Skyline 迁移注意事项
+  - 在 `references/templates.md` 中添加了"Skyline 渲染器"的 app.json 变体（搭配自定义导航栏）以及指向参考文档的注意事项
+  - 在 SKILL.md 中建立了引用指针：新增"适用场景"条目和第 4 步模板引用表中的渲染引擎行
+  - 使用参考文档而非仅代码片段的原因：切换到 Skyline 涉及实际行为差异（更窄的 WXSS/组件表面、布局默认值、强制自定义导航栏），需要在配置块之外进行解释
+- 2026-07-03 v4：将 navigation-bar 移至 examples/ 作为可直接使用的文件
+  - 将四个 navigation-bar 源文件（ts/wxml/wxss/json）提取到 `examples/navigation-bar/` —— 完整的 96 行 WeUI 样式表现在完整提供，而非用 `/* ... */` 省略
+  - 将 `references/templates.md` 的导航栏部分精简为协议（props/events/slots 表）、使用示例、安装步骤，以及指向 `examples/navigation-bar/` 的指针
+  - 理由：导航栏是直接复制使用的组件，非按功能适配的模式，因此放在 `examples/`（与其他技能的"可复用文件"约定一致）而非嵌入在适配模式的模板文档中
+  - 在第 4 步模板引用表中添加了"自定义导航栏"行，指向 `examples/navigation-bar/`
+- 2026-07-03 v3：目录结构、navigation-bar 模板、类型声明指引
+  - 记录了两种目录布局（选项 A：`miniprogram/` 子目录 —— 官方推荐；选项 B：扁平根目录）
+  - 添加了可复用的自定义 `navigation-bar` 组件模板（ts/wxml/wxss/json），含属性/事件/插槽协议，适用于使用 `navigationStyle: "custom"` 的项目
+  - 添加了"自定义导航栏"的 app.json 变体，显示全局 `navigation-bar` 注册
+  - 添加了 `typings/` 指引：`typings/types/**`（wx API 类型）是自动生成的依赖（开发者工具脚手架或 `miniprogram-api-typings` npm 包）—— 切勿手写；只有 `typings/index.d.ts`（项目全局类型）是需维护的模板
+- 2026-06-30 v2：重构为 SOP 格式，全面升级技术栈
+  - 将 SKILL.md 重构为 SOP 模式（概述 → 5 步操作指令 → 自检清单）
+  - 技术栈升级：强制 TypeScript + Vant Weapp + mobx-miniprogram
+  - 将内嵌的代码模板全部外移至 `references/templates.md`，SKILL.md 仅做路径指引
+  - 新增 `references/rules.md` 四大规范章节：TypeScript 强制规范、Vant Weapp 使用规范、mobx-miniprogram 状态管理规范、组件抽象原则
+  - `references/templates.md` 新增全套 TS + Vant + mobx 模板：App 配置、Page、Component、Store、Service、Utils（request 封装）
+  - 组件抽象原则：组件不自发请求/跳转，4 层架构（pages → components → stores → services）
+  - 保留原有规范（rpx、标签映射、React/Vue 禁用语法、生命周期、JSON 配置、事件绑定）并补充 Vant 相关内容
+- 2026-05-18 v1：初始版本
+  - 创建 wx-native-builder 技能 SKILL.md
+  - 定义页面/组件输出的 4 文件契约
+  - 建立 750rpx 布局、强制生命周期、原生组件标签规则
+  - 创建 references/rules.md 规范细则和 references/templates.md 代码模板

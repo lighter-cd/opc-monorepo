@@ -429,3 +429,95 @@ describe('opc-maintain install', () => {
     ).rejects.toThrow(/sha256/);
   });
 });
+
+async function makeProfilePack(home: string): Promise<string> {
+  const pack = join(home, 'profile-pack');
+  const version = '0.3.0';
+  await mkdir(join(pack, 'dist', 'cli'), { recursive: true });
+  await mkdir(join(pack, 'dist', 'mcp'), { recursive: true });
+  await mkdir(join(pack, 'skills', 'zh-cn', 'lnmp-docker'), { recursive: true });
+  await mkdir(join(pack, 'skills', 'en', 'lnmp-docker'), { recursive: true });
+  await writeFile(join(pack, 'dist', 'cli', 'project-scan.js'), '// scan\n');
+  await writeFile(join(pack, 'dist', 'mcp', 'server.js'), '// mcp\n');
+  await writeFile(join(pack, 'skills', 'zh-cn', 'lnmp-docker', 'SKILL.md'), '# 中文 skill\n');
+  await writeFile(join(pack, 'skills', 'en', 'lnmp-docker', 'SKILL.md'), '# English skill\n');
+  const zhHash = await sha256Directory(join(pack, 'skills', 'zh-cn', 'lnmp-docker'));
+  const enHash = await sha256Directory(join(pack, 'skills', 'en', 'lnmp-docker'));
+  await writeFile(
+    join(pack, 'manifest.json'),
+    JSON.stringify({
+      schemaVersion: 2,
+      pack: { id: 'opc-capabilities', version, ref: 'dev', commit: 'dev', minNode: '24' },
+      profiles: {
+        'web-h5-php': { capabilities: ['lnmp-docker'] },
+      },
+      capabilities: [
+        { id: 'project-scan', kind: 'cli', version, entry: 'dist/cli/project-scan.js', targets: ['cli'] },
+        {
+          id: 'opc-projects',
+          kind: 'mcp',
+          version,
+          entry: 'dist/mcp/server.js',
+          targets: ['claude-code', 'codex', 'opencode', 'codebuddy'],
+          tools: ['scan_projects', 'capability_status'],
+        },
+        {
+          id: 'lnmp-docker',
+          kind: 'skill',
+          version,
+          path: 'skills/zh-cn/lnmp-docker',
+          sha256: zhHash,
+          locales: { en: { path: 'skills/en/lnmp-docker', sha256: enHash } },
+          targets: ['claude-code', 'codex', 'opencode', 'codebuddy'],
+        },
+      ],
+    }),
+  );
+  return pack;
+}
+
+describe('opc-maintain profiles and project scope', () => {
+  it('installs only the profile skills, in the requested locale, at project level', async () => {
+    const home = await makeHome();
+    const pack = await makeProfilePack(home);
+    const project = join(home, 'project');
+    await mkdir(project, { recursive: true });
+    const opcHomeDir = join(project, '.opc');
+
+    const result = await installCapabilities({
+      repoRoot: pack,
+      opcHomeDir,
+      userHome: home,
+      ref: 'dev',
+      scope: 'project',
+      projectDir: project,
+      targets: 'opencode,claude-code,codex,codebuddy',
+      profile: 'web-h5-php',
+      locale: 'en',
+      nodePath: process.execPath,
+    });
+
+    expect(result.status.profile).toBe('web-h5-php');
+    expect(result.status.locale).toBe('en');
+    expect(result.status.capabilities).toEqual(
+      expect.arrayContaining(['dist/cli/project-scan.js', 'skills/en/lnmp-docker']),
+    );
+    expect(result.status.capabilities).not.toContain('skills/zh-cn/lnmp-docker');
+
+    expect(await readFile(join(project, '.opencode', 'skills', 'lnmp-docker', 'SKILL.md'), 'utf8')).toContain('English');
+    expect(await readFile(join(project, '.claude', 'skills', 'lnmp-docker', 'SKILL.md'), 'utf8')).toContain('English');
+    expect(await readFile(join(project, '.agents', 'skills', 'lnmp-docker', 'SKILL.md'), 'utf8')).toContain('English');
+    expect(await readFile(join(project, '.codebuddy', 'skills', 'lnmp-docker', 'SKILL.md'), 'utf8')).toContain('English');
+
+    const claudeMcp = JSON.parse(await readFile(join(project, '.mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(claudeMcp.mcpServers['opc-projects']).toBeDefined();
+    const codebuddyMcp = JSON.parse(await readFile(join(project, '.mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, unknown>;
+    };
+    expect(codebuddyMcp.mcpServers['opc-projects']).toBeDefined();
+    const codexConfig = await readFile(join(project, '.codex', 'config.toml'), 'utf8');
+    expect(codexConfig).toContain('[mcp_servers.opc-projects]');
+  });
+});

@@ -1,0 +1,169 @@
+# =============================================================================
+# Playwright Browser Test — Custom Dockerfile
+# =============================================================================
+# Self-built Playwright environment based on debian:bookworm-slim, aligned with
+# the PHP service base image.
+# Avoids reliance on mcr.microsoft.com/playwright, which may be inaccessible
+# from restricted or internal networks.
+#
+# Chromium installation modes:
+#   1. OFFLINE — place chrome-linux64.zip and chrome-headless-shell-linux64.zip in
+#      docker/browser-test/chromium-cache/ before building. Both are extracted
+#      to /opt/ms-playwright/ and no network download occurs.
+#      Generate the zips with: scripts/export-chromium-cache.sh
+#   2. ONLINE  — if the zips are missing, `npx playwright install chromium`
+#      downloads both binaries during the build (one-time).
+#
+# Playwright requires TWO browser components:
+#   - chromium (chrome-linux64)         — full browser for headed/headless mode
+#   - chrome-headless-shell             — lightweight headless-only binary
+# Both must be present for offline mode; if either is missing the build
+# falls back to online download.
+#
+# APT mirror support uses the same pattern as the PHP Dockerfile:
+# Set the APT_MIRROR build arg to a hostname (e.g. mirrors.aliyun.com) to
+# override the default Debian repositories in restricted networks.
+#
+# Build args:
+#   APT_MIRROR  — optional APT mirror hostname for restricted networks
+#   PLAYWRIGHT_CHROMIUM_CHANNEL — "stable" (default) or "beta"
+# =============================================================================
+
+FROM debian:bookworm-slim
+
+ARG APT_MIRROR
+ARG PLAYWRIGHT_CHROMIUM_CHANNEL=stable
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ---- Optional APT mirror for restricted networks ----
+# Same sed pattern as the PHP Dockerfile — replaces deb.debian.org hostname.
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sed -i "s/deb\.debian\.org/${APT_MIRROR}/g" /etc/apt/sources.list.d/debian.sources; \
+    fi
+
+# ---- Install Node.js, npm, and Chromium runtime dependencies ----
+# Debian bookworm ships Node.js 18.x, which satisfies Playwright's >= 18 requirement.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        nodejs \
+        npm \
+        unzip \
+        # Chromium runtime dependencies
+        libnss3 \
+        libatk1.0-0 \
+        libatk-bridge2.0-0 \
+        libcups2 \
+        libdrm2 \
+        libxkbcommon0 \
+        libxcomposite1 \
+        libxdamage1 \
+        libxfixes3 \
+        libxrandr2 \
+        libgbm1 \
+        libpango-1.0-0 \
+        libcairo2 \
+        libasound2 \
+        libatspi2.0-0 \
+        libwayland-client0 \
+        fonts-liberation \
+        xdg-utils \
+        wget \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# ---- Offline Chromium cache (optional, same pattern as Xdebug tgz) ----
+# Copy the entire cache directory. If it contains chrome-linux64.zip and
+# chrome-headless-shell-linux64.zip, the RUN step below extracts them and skips
+# the online download. If empty, online installation proceeds as normal.
+COPY docker/browser-test/chromium-cache/ /tmp/chromium-cache/
+
+# ---- Install Playwright and Chromium ----
+# Playwright needs two components: chromium (chrome-linux64) and
+# chrome-headless-shell. The offline zips contain flat directories like
+# chrome-linux64/ but Playwright expects versioned wrappers:
+# chromium-REVISION/chrome-linux64/. Strategy: install Playwright first
+# (skip download), query the expected revision, create versioned wrapper
+# dirs, then extract zips into them.
+RUN OFFLINE=true; \
+    if [ -f /tmp/chromium-cache/chrome-linux64.zip ] && \
+       [ -f /tmp/chromium-cache/chrome-headless-shell-linux64.zip ]; then \
+        OFFLINE=true; \
+    else \
+        OFFLINE=false; \
+    fi; \
+    mkdir -p /opt/ms-playwright; \
+    if [ "$OFFLINE" = true ]; then \
+        echo "Both browser zips found — installing Playwright (skip download)"; \
+        PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+        npm install playwright @playwright/test; \
+        # Query the browser revision Playwright expects
+        REVISION=$(node -e " \
+            try { \
+                var b = require('playwright-core/lib/server/registry/index'); \
+                var r = new b.Registry(''); \
+                var descs = r.descriptors(); \
+                for (var d of descs) { \
+                    if (d.name === 'chromium') { process.stdout.write(d.revision); break; } \
+                } \
+            } catch(e) { \
+                var pkg = require('playwright-core/package.json'); \
+                var browsers = pkg.playwright && pkg.playwright.browsers || []; \
+                for (var b of browsers) { \
+                    if (b.name === 'chromium') { process.stdout.write(b.revision); break; } \
+                } \
+            } \
+        " 2>/dev/null) || true; \
+        if [ -z "$REVISION" ]; then \
+            REVISION=$(node -e " \
+                var fs = require('fs'); \
+                var p = require.resolve('playwright-core'); \
+                var dir = require('path').dirname(p); \
+                var files = ['browsers.json', '.local-browsers.json', 'lib/server/registry/browsers.json']; \
+                for (var f of files) { \
+                    var fp = require('path').join(dir, f); \
+                    if (fs.existsSync(fp)) { \
+                        var data = JSON.parse(fs.readFileSync(fp, 'utf8')); \
+                        var list = data.browsers || data; \
+                        if (Array.isArray(list)) { \
+                            for (var b of list) { \
+                                if (b.name === 'chromium') { process.stdout.write(b.revision); break; } \
+                            } \
+                        } \
+                        break; \
+                    } \
+                } \
+            " 2>/dev/null) || true; \
+        fi; \
+        echo "Detected Playwright chromium revision: ${REVISION:-UNKNOWN}"; \
+        if [ -z "$REVISION" ]; then \
+            echo "WARNING: Could not detect revision — using fallback '1000'"; \
+            REVISION="1000"; \
+        fi; \
+        # Extract zips into versioned directories matching Playwright's expectations
+        CHROMIUM_DIR="/opt/ms-playwright/chromium-${REVISION}"; \
+        HEADLESS_DIR="/opt/ms-playwright/chromium_headless_shell-${REVISION}"; \
+        mkdir -p "$CHROMIUM_DIR" "$HEADLESS_DIR"; \
+        echo "Extracting chrome-linux64.zip → ${CHROMIUM_DIR}/"; \
+        unzip -q /tmp/chromium-cache/chrome-linux64.zip -d "$CHROMIUM_DIR/"; \
+        echo "Extracting chrome-headless-shell-linux64.zip → ${HEADLESS_DIR}/"; \
+        unzip -q /tmp/chromium-cache/chrome-headless-shell-linux64.zip -d "$HEADLESS_DIR/"; \
+        # Verify expected binaries exist
+        ls -la "$CHROMIUM_DIR/chrome-linux64/chrome" || echo "WARNING: chrome binary not found"; \
+        ls -la "$HEADLESS_DIR/chrome-headless-shell-linux64/chrome-headless-shell" || echo "WARNING: headless-shell binary not found"; \
+        rm -rf /tmp/chromium-cache; \
+    else \
+        rm -rf /tmp/chromium-cache; \
+        echo "Offline cache incomplete — downloading Chromium online"; \
+        npm install playwright @playwright/test && \
+        npx playwright install chromium && \
+        cp -a "$HOME/.cache/ms-playwright/." /opt/ms-playwright/; \
+    fi
+
+# Persist the browser path so runtime npx/playwright commands find browsers.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+
+# Default command — override with specific test files if needed
+CMD ["npx", "playwright", "test"]

@@ -6,7 +6,7 @@
 
 | 项目 | 职责 |
 | --- | --- |
-| `opc-capabilities` | skills、MCP、只读 CLI、能力包 manifest |
+| `opc-capabilities` | skills、MCP、只读 CLI、项目 profile 检测、能力包 manifest |
 | `opc-maintenance` | 安装/状态/回滚/卸载、助手配置写入、项目记录删除、维护契约 |
 | `agent-bridge` | `plugin` / `plugin_result` 信封、并发/超时/本地开关、调用维护工具 |
 | `opc_hub` | 平台提交、审批、审计、重试 |
@@ -20,9 +20,18 @@ opc-capabilities-pack-<version>-<short>.tar.gz
   README.md
   dist/
     cli/project-scan.js
+    cli/project-profile.js
+    cli/game-doctor.js
+    cli/game-deploy.js
+    cli/agent-doctor.js
     mcp/server.js
   skills/
     project-discovery/
+    pixijs/
+    unity/<unity-skill-id>/
+    mcp-builder/
+    zh-cn/<skill-id>/
+    en/<skill-id>/
 ```
 
 不含：
@@ -44,8 +53,13 @@ opc_hub ──plugin──▶ agent-bridge ──fixed argv──▶ opc-mainten
                                                          └─ 执行 projects.forget
 ```
 
-`opc-capabilities` 只提供 `scan` 等只读实现；`opc-maintenance` 的 `scan` 代理到能力包，
+`opc-capabilities` 只提供 `scan`、`project-profile` 检测、`game-doctor` / `agent-doctor`
+只读诊断等实现；`opc-maintenance` 负责把 profile 选中的 skills/MCP/CLI 安装到全局或项目级，
 `forget` 使用维护工具自身实现。
+
+`manifest.profiles` 按项目类型组织能力；`capabilities[].locales` 为同一 skill 提供
+`zh-cn` / `en` 两种目录。安装时 `opc-maintain install --profile <id> --locale <lang>`
+选择实际安装的内容。
 
 ## 4. 能力包来源
 

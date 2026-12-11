@@ -7,6 +7,7 @@ export const OPC_MAINTENANCE_METHODS = [
   'capabilities.install',
   'capabilities.rollback',
   'projects.scan',
+  'projects.profile',
   'projects.forget',
 ] as const;
 
@@ -17,6 +18,7 @@ export const OPC_MAINTENANCE_SCOPES: Record<OpcMaintenanceMethod, string> = {
   'capabilities.install': 'device:maintain',
   'capabilities.rollback': 'device:maintain',
   'projects.scan': 'device:read',
+  'projects.profile': 'device:read',
   'projects.forget': 'device:maintain',
 };
 

@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CapabilityEntry, Manifest } from './types.js';
+import type { CapabilityEntry, CapabilityProfile, Manifest } from './types.js';
 import { readJson, sha256Directory, sha256File } from '../util/fs.js';
 
 interface RawManifest {
@@ -11,6 +11,7 @@ interface RawManifest {
   commit?: unknown;
   minNode?: unknown;
   capabilities?: unknown;
+  profiles?: unknown;
   pack?: unknown;
   builtAt?: unknown;
 }
@@ -53,8 +54,50 @@ function parseCapabilities(value: unknown): CapabilityEntry[] {
         (item): item is string => typeof item === 'string',
       );
     }
+    if (isRecord(entry['locales'])) {
+      capability.locales = {};
+      for (const [locale, variant] of Object.entries(entry['locales'])) {
+        if (!isRecord(variant) || typeof variant['path'] !== 'string') continue;
+        capability.locales[locale] = {
+          path: variant['path'],
+          ...(typeof variant['sha256'] === 'string' ? { sha256: variant['sha256'] } : {}),
+        };
+      }
+    }
     return capability;
   });
+}
+
+function parseProfiles(value: unknown): Record<string, CapabilityProfile> | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new Error('manifest.profiles 必须是对象');
+  const profiles: Record<string, CapabilityProfile> = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!isRecord(raw)) throw new Error(`manifest.profiles.${id} 必须是对象`);
+    const capabilities = Array.isArray(raw['capabilities'])
+      ? raw['capabilities'].filter((item): item is string => typeof item === 'string')
+      : [];
+    if (capabilities.length === 0) throw new Error(`manifest.profiles.${id}.capabilities 不能为空`);
+    const profile: CapabilityProfile = { capabilities };
+    if (typeof raw['title'] === 'string') profile.title = raw['title'];
+    if (typeof raw['description'] === 'string') profile.description = raw['description'];
+    if (Array.isArray(raw['optionalCapabilities'])) {
+      profile.optionalCapabilities = raw['optionalCapabilities'].filter(
+        (item): item is string => typeof item === 'string',
+      );
+    }
+    if (isRecord(raw['frameworkCapabilities'])) {
+      profile.frameworkCapabilities = {};
+      for (const [framework, list] of Object.entries(raw['frameworkCapabilities'])) {
+        if (!Array.isArray(list)) continue;
+        profile.frameworkCapabilities[framework] = list.filter(
+          (item): item is string => typeof item === 'string',
+        );
+      }
+    }
+    profiles[id] = profile;
+  }
+  return profiles;
 }
 
 /** 兼容 v1 整仓 manifest 与 v2 能力包 manifest。 */
@@ -69,6 +112,7 @@ export function normalizeManifest(raw: RawManifest): Manifest {
       commit: requiredString(raw.pack, 'commit'),
       minNode: requiredString(raw.pack, 'minNode'),
       capabilities: parseCapabilities(raw.capabilities),
+      ...(raw.profiles !== undefined ? { profiles: parseProfiles(raw.profiles) } : {}),
       packId: requiredString(raw.pack, 'id'),
       ...(typeof raw.pack['builtAt'] === 'string' ? { builtAt: raw.pack['builtAt'] } : {}),
       ...(Array.isArray(raw.packs)
@@ -95,6 +139,7 @@ export function normalizeManifest(raw: RawManifest): Manifest {
       commit: requiredString(raw, 'commit'),
       minNode: requiredString(raw, 'minNode'),
       capabilities: parseCapabilities(raw.capabilities),
+      ...(raw.profiles !== undefined ? { profiles: parseProfiles(raw.profiles) } : {}),
     };
   }
   throw new Error(`不支持的 manifest schemaVersion=${schemaVersion}`);
@@ -164,10 +209,59 @@ export async function verifyManifest(
     } else {
       warnings.push(`能力 ${capability.id} 未在 manifest 中记录 sha256（dev 发布可忽略）`);
     }
+    for (const [locale, variant] of Object.entries(capability.locales ?? {})) {
+      const localePath = join(repoRoot, variant.path);
+      try {
+        const info = await stat(localePath);
+        if (capability.kind === 'skill' ? !info.isDirectory() : !info.isFile()) {
+          throw new Error('类型不符');
+        }
+      } catch {
+        throw new Error(`能力 ${capability.id} 的 ${locale} 入口不存在：${variant.path}`);
+      }
+      if (variant.sha256) {
+        const actual =
+          capability.kind === 'skill'
+            ? await sha256Directory(localePath)
+            : await sha256File(localePath);
+        if (actual !== variant.sha256) {
+          throw new Error(`能力 ${capability.id} 的 ${locale} sha256 不匹配`);
+        }
+      }
+    }
+  }
+  for (const [profileId, profile] of Object.entries(manifest.profiles ?? {})) {
+    const ids = [
+      ...profile.capabilities,
+      ...Object.values(profile.frameworkCapabilities ?? {}).flat(),
+      ...(profile.optionalCapabilities ?? []),
+    ];
+    for (const id of ids) {
+      if (!manifest.capabilities.some((capability) => capability.id === id)) {
+        throw new Error(`profile ${profileId} 引用了不存在的能力：${id}`);
+      }
+    }
   }
   return { manifest, warnings };
 }
 
 export function capabilityById(manifest: Manifest, id: string): CapabilityEntry | undefined {
   return manifest.capabilities.find((capability) => capability.id === id);
+}
+
+/** profile 选中的能力；未知 profile 抛错。 */
+export function capabilitiesForProfile(manifest: Manifest, profileId: string): CapabilityEntry[] {
+  const profile = manifest.profiles?.[profileId];
+  if (!profile) throw new Error(`未知能力 profile：${profileId}`);
+  const wanted = new Set(profile.capabilities);
+  return manifest.capabilities.filter((capability) => wanted.has(capability.id));
+}
+
+/** 选择本地化 skill 路径；缺省使用 capability.path。 */
+export function capabilityPathForLocale(
+  capability: CapabilityEntry,
+  locale: string | undefined,
+): string | undefined {
+  if (!locale) return capability.path;
+  return capability.locales?.[locale]?.path ?? capability.path;
 }

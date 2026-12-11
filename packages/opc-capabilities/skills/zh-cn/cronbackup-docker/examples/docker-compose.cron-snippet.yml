@@ -1,0 +1,45 @@
+# ============================================================================
+# Cron Backup Service — Docker Compose Snippet
+# ============================================================================
+# Merge this service into an existing LNMP docker-compose.yml.
+# Requires: mysql service with healthcheck, lnmp network.
+# ============================================================================
+
+  # --------------------------------------------------------------------------
+  # Cron — scheduled database backups
+  # --------------------------------------------------------------------------
+  cron:
+    build:
+      context: ./docker/cron
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.2}
+        APT_MIRROR: ${APT_MIRROR:-}
+    image: ${PROJECT_NAME:-project}-cron:latest
+    container_name: ${COMPOSE_PROJECT_NAME:-app}-cron
+    entrypoint: ["/entrypoint.sh"]
+    volumes:
+      - ./storage:/var/www/storage
+      - ./docker/cron/backup.sh:/usr/local/bin/backup.sh:ro
+      - ./docker/cron/crontab:/etc/cron.d/backup-cron:ro
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - HEALTHCHECK_USER=${HEALTHCHECK_USER:-healthcheck}
+      - HEALTHCHECK_PASSWORD=${HEALTHCHECK_PASSWORD}
+      - BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-30}
+      - BACKUP_DIR=${BACKUP_DIR:-/var/www/storage/backups}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pgrep", "cron"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - lnmp
+    restart: unless-stopped

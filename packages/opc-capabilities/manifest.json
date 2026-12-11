@@ -7,6 +7,126 @@
     "commit": "dev",
     "minNode": "24"
   },
+  "profiles": {
+    "web-h5-php": {
+      "title": "Web/H5 + PHP backend",
+      "description": "Web/H5 frontend plus a PHP backend. Includes LNMP Docker, PHPUnit, API/page tests, Playwright and framework guidance.",
+      "capabilities": [
+        "hard-constraints",
+        "lnmp-docker",
+        "lnmp-unittest",
+        "backend-apitest",
+        "backend-pagetest",
+        "playwright-e2e"
+      ],
+      "frameworkCapabilities": {
+        "thinkphp": [
+          "thinkphp-8"
+        ],
+        "slim": [
+          "slimframework-4"
+        ]
+      },
+      "optionalCapabilities": [
+        "cronbackup-docker"
+      ]
+    },
+    "pixijs-h5": {
+      "title": "PixiJS H5 game",
+      "description": "PixiJS v8 browser game with Vite/TypeScript, game engineering conventions and optional Playwright smoke tests.",
+      "capabilities": [
+        "pixijs",
+        "pixijs-game"
+      ],
+      "optionalCapabilities": [
+        "playwright-e2e"
+      ]
+    },
+    "pixijs-wechat": {
+      "title": "PixiJS WeChat mini game",
+      "description": "PixiJS v8 WeChat mini game with weapp-adapter, wx APIs, bundle/subpackage guidance and miniprogram-ci workflow.",
+      "capabilities": [
+        "pixijs",
+        "pixijs-game",
+        "pixijs-minigame-adapter",
+        "pixijs-wechat-minigame"
+      ]
+    },
+    "pixijs-douyin": {
+      "title": "PixiJS Douyin mini game",
+      "description": "PixiJS v8 Douyin mini game with tt-adapter, tt APIs, bundle/subpackage guidance and tt-minigame-ide-cli workflow.",
+      "capabilities": [
+        "pixijs",
+        "pixijs-game",
+        "pixijs-minigame-adapter",
+        "pixijs-douyin-minigame"
+      ]
+    },
+    "unity3d": {
+      "title": "Unity 3D game",
+      "description": "Unity 6.3 LTS project with C# scripting, input, physics, animation, ScriptableObjects, tilemaps, NavMesh, build pipeline and bundle-size skills.",
+      "capabilities": [
+        "unity3d",
+        "unity-csharp-scripting",
+        "unity-input-system",
+        "unity-physics",
+        "unity-animation",
+        "unity-scriptableobjects",
+        "unity-tilemap-2d",
+        "unity-navmesh",
+        "unity-build-pipeline",
+        "unity-build-size"
+      ]
+    },
+    "node-ts-agent-web": {
+      "title": "Node.js + TypeScript Web agent",
+      "description": "Node.js/TypeScript web agent application with Claude Agent SDK, server/device tool dispatch, MCP hosting, BYOK gateway, RAG, sandboxing, approvals and audit.",
+      "capabilities": [
+        "typescript-node",
+        "agent-web-app",
+        "claude-agent-sdk",
+        "mcp-builder",
+        "agent-security",
+        "llm-gateway",
+        "hard-constraints",
+        "backend-apitest"
+      ],
+      "optionalCapabilities": [
+        "playwright-e2e",
+        "rag-pipeline"
+      ]
+    },
+    "wechat-miniprogram": {
+      "title": "WeChat Mini Program",
+      "description": "Native WeChat mini program with TypeScript, Vant Weapp, mobx-miniprogram and Jest component tests.",
+      "capabilities": [
+        "hard-constraints",
+        "wx-native-builder"
+      ]
+    },
+    "php-backend": {
+      "title": "PHP backend",
+      "description": "PHP backend without a separate H5 frontend. Includes LNMP Docker, PHPUnit, API/page tests and framework guidance.",
+      "capabilities": [
+        "hard-constraints",
+        "lnmp-docker",
+        "lnmp-unittest",
+        "backend-apitest",
+        "backend-pagetest"
+      ],
+      "frameworkCapabilities": {
+        "thinkphp": [
+          "thinkphp-8"
+        ],
+        "slim": [
+          "slimframework-4"
+        ]
+      },
+      "optionalCapabilities": [
+        "cronbackup-docker"
+      ]
+    }
+  },
   "capabilities": [
     {
       "id": "project-scan",
@@ -17,6 +137,46 @@
         "cli"
       ],
       "sha256": "9882ca083a4469bd22b9122624f5331f82645544a913d4faa683ab42e720bd82"
+    },
+    {
+      "id": "project-profile",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/project-profile.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "83918dc1a6e9e8f6554a04ad33fb122408f2004f56c603bd07bde9be5c2dcffb"
+    },
+    {
+      "id": "game-doctor",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/game-doctor.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "d9ad53d5a18b04794fecfed3945f74ae03a1bf902253a682dfab25e403c458cc"
+    },
+    {
+      "id": "game-deploy",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/game-deploy.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "f79233dc8046cd5e5a2fc318b12f0ab727e2304dac28eee85f7b406a55ffcc99"
+    },
+    {
+      "id": "agent-doctor",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/agent-doctor.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "d345cabe39202eaf4857eb4c1e2b1609dedbb9418b408e7c4ed6387ba5a62d45"
     },
     {
       "id": "opc-projects",
@@ -32,7 +192,10 @@
       ],
       "tools": [
         "scan_projects",
-        "capability_status"
+        "capability_status",
+        "detect_project_profile",
+        "game_doctor",
+        "agent_doctor"
       ],
       "sha256": "3390c731915a8860c9a457c621b7ab2b603c580e8405e89e2b153e00810ae0bb"
     },
@@ -49,6 +212,580 @@
         "codebuddy"
       ],
       "sha256": "d20c68028efbef695e8c088c20069455d65a8cdf94a04b65a18f8182ff0293f2"
+    },
+    {
+      "id": "pixijs",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/pixijs",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "142bea38c3b7aedff67fd9f9927359361570587e3f2b398438e8d2efbdc2b1c4"
+    },
+    {
+      "id": "mcp-builder",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/mcp-builder",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "7dfe11a85160a1894205013c9fc4308c7fd8209633eb08b02002963f89cfcbdf"
+    },
+    {
+      "id": "unity-csharp-scripting",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-csharp-scripting",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "15db6b43ae0e923205a3d413ffe1b23a88adb0202d02e5afbe3cf5011b7bd8f8"
+    },
+    {
+      "id": "unity-input-system",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-input-system",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "6bc0fc0e1c1795ca81ad24b53526cc5f28ab8218e65760b13776f016cf0f7544"
+    },
+    {
+      "id": "unity-physics",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-physics",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "2345d58115e0ab17feafb2a839136b58ec3647a887089da3a41b0e3bc5baed46"
+    },
+    {
+      "id": "unity-animation",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-animation",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "a1283f036e97c1f88569934a6a455d20ca80fab71712f27b5b1fea947453bda8"
+    },
+    {
+      "id": "unity-scriptableobjects",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-scriptableobjects",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "4f78124e0865b3d0e085de529f60bdd80299d61a714ac224098e82e03e39f5de"
+    },
+    {
+      "id": "unity-tilemap-2d",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-tilemap-2d",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "7c0b5507961a57507f060652dc2d51ce9438c7828c792b913c0f4e26f195907f"
+    },
+    {
+      "id": "unity-navmesh",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-navmesh",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "b460fbe6a770c21a037ad1ceb6a1c3a5602d9effcbf53c6d89f01fa1da13d314"
+    },
+    {
+      "id": "unity-build-pipeline",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-build-pipeline",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "1b8c16acedc3dc8e4338ff46f3e76a9e2e5e08fd5015e68d22d4723f1e24ff9c"
+    },
+    {
+      "id": "unity-build-size",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/unity/unity-build-size",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "6478acf9c9b67ab10a26df72abcad0e0c1e2f2bc76374d91a9d75d39a7e806ce"
+    },
+    {
+      "id": "hard-constraints",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/hard-constraints",
+      "locales": {
+        "en": {
+          "path": "skills/en/hard-constraints",
+          "sha256": "090fba200455bf161841f835f38ab40decdc8730e0e9d939a17a5dc2e6e36295"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "b76804fbdf05061989d23da2382b0b1ae4844a6331d54d39fabca6da25e90e78"
+    },
+    {
+      "id": "lnmp-docker",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/lnmp-docker",
+      "locales": {
+        "en": {
+          "path": "skills/en/lnmp-docker",
+          "sha256": "52c59370d97df86989fbaa6099f2d0b2df6429fc2bb1dbe79759a194aacc215f"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "6e3567939666ecb8d13bbbd8f8fa72a1920dba8c7cfe2cad9bffd89e2c350731"
+    },
+    {
+      "id": "lnmp-unittest",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/lnmp-unittest",
+      "locales": {
+        "en": {
+          "path": "skills/en/lnmp-unittest",
+          "sha256": "a856b3762fc7eee4f2f9f3651b9317555876ca8e3192892f7b73f8d853771433"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "4e9d7c1acb94d16b2b826d019ffebad2176cf04aac0567a41ec05e6ce2417928"
+    },
+    {
+      "id": "thinkphp-8",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/thinkphp-8",
+      "locales": {
+        "en": {
+          "path": "skills/en/thinkphp-8",
+          "sha256": "94c8e3c4071f4e11ff2045fc3d8c72950f6f07b5c5eca591a11e6755148a0103"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "0b15f8993b24b0b3db0c0f2d4953204a1e90af247086a0e690baf1f4923d169e"
+    },
+    {
+      "id": "slimframework-4",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/slimframework-4",
+      "locales": {
+        "en": {
+          "path": "skills/en/slimframework-4",
+          "sha256": "2c6e028abf21825bc5d04cefc3d622b8d2bdfa91e1402017cda6429e1f6ab52f"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "fe17861244ac40c7853caa45ab1ac56ddff1ab5d44a858a6433b00c4bfbae99d"
+    },
+    {
+      "id": "backend-apitest",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/backend-apitest",
+      "locales": {
+        "en": {
+          "path": "skills/en/backend-apitest",
+          "sha256": "7beba2b559a19228dee4a5bf497b79ac7ab14681fb5f04cffcab581ec49d45d1"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "ecdd387cc5c92513a6a0f69c280a5e698e1440be2e1cc706548503a8422c6ee7"
+    },
+    {
+      "id": "backend-pagetest",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/backend-pagetest",
+      "locales": {
+        "en": {
+          "path": "skills/en/backend-pagetest",
+          "sha256": "d0ae50fef84d70f3bfc880c35d9e8602bf5484ad935aa2391b9f9d3e18435ad6"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "bf080890f737198c88aeee2f849a1e749a3992c3c2a4be438c75269167a86336"
+    },
+    {
+      "id": "playwright-e2e",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/playwright-e2e",
+      "locales": {
+        "en": {
+          "path": "skills/en/playwright-e2e",
+          "sha256": "5ceeb4c3508143ce1cb7ee6b8c0d685fd765f026c40557914864413357f50ba1"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "f545c885a53645ba30f06ef9faa2d5e6a6ca208c09f6fb742d933316d95d99e7"
+    },
+    {
+      "id": "cronbackup-docker",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/cronbackup-docker",
+      "locales": {
+        "en": {
+          "path": "skills/en/cronbackup-docker",
+          "sha256": "793122fa1c3160eb273b400d085110e48b98e16f9f34035df8c15536b1301990"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "02143020f0148a2c4a2f265c9f86d40b2668ac8fcb3e4b0c29bec2c726a31ac4"
+    },
+    {
+      "id": "wx-native-builder",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/wx-native-builder",
+      "locales": {
+        "en": {
+          "path": "skills/en/wx-native-builder",
+          "sha256": "0e12fef9ea16fcc707f72fa53dc44d1ee0a3725dd91acb566f16d538f98b9ce9"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "f4e1b6f268c680d4d8c14710eff7b579f65c6e9da90b2f7492a6b0bc504420ad"
+    },
+    {
+      "id": "pixijs-game",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/pixijs-game",
+      "locales": {
+        "en": {
+          "path": "skills/en/pixijs-game",
+          "sha256": "c654c392070bb83f3a437a002c6effbcc4082853c31433d82201b50ba0108f41"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "921980f024161b1a96b8f5215c17d21726735e3bd45043ec18abebcb5b203d0d"
+    },
+    {
+      "id": "pixijs-minigame-adapter",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/pixijs-minigame-adapter",
+      "locales": {
+        "en": {
+          "path": "skills/en/pixijs-minigame-adapter",
+          "sha256": "423fc2a54a6896ccbe462d9b6b17872b586d9b7a24e88792d0704bb8f4d20eed"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "0a37e327056989c281d52bc8bb5815435e994ff364cdcad79ce73441fd42d10c"
+    },
+    {
+      "id": "pixijs-wechat-minigame",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/pixijs-wechat-minigame",
+      "locales": {
+        "en": {
+          "path": "skills/en/pixijs-wechat-minigame",
+          "sha256": "005c98abe4c20ce567dbb88bfc38b258986b7d6d67bc236ae50b10ab235caa67"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "1671ba38f1eabc48ba9555d3577bf50bdad7fc1f667d47301a0fe89152b51fe1"
+    },
+    {
+      "id": "pixijs-douyin-minigame",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/pixijs-douyin-minigame",
+      "locales": {
+        "en": {
+          "path": "skills/en/pixijs-douyin-minigame",
+          "sha256": "6fb3283aa6d3a39dc0ee968443b17020ebd5cf9cf15c62363ddc0d4becc46f14"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "1b4b070aa311ba84a8046559f89d691de8058204f168659ace218c4f040a4509"
+    },
+    {
+      "id": "unity3d",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/unity3d",
+      "locales": {
+        "en": {
+          "path": "skills/en/unity3d",
+          "sha256": "f065f562f90ac11c894513578cb39db8f78fc38a72334860259c52bc92fa0369"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "ba4704eb09d3e82fe17735373005df5ae24b8a82948ac7681ebc51fab15c2060"
+    },
+    {
+      "id": "typescript-node",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/typescript-node",
+      "locales": {
+        "en": {
+          "path": "skills/en/typescript-node",
+          "sha256": "b35e7b21b8af91cbdc368b6296bf389fe7bc436d9e5de1f5db6a603194f59601"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "ff511a92b00c3dd2c7c83f498418c0e4e784467cb5f0fee06450b8f31986ad12"
+    },
+    {
+      "id": "agent-web-app",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/agent-web-app",
+      "locales": {
+        "en": {
+          "path": "skills/en/agent-web-app",
+          "sha256": "e36c8b230135a0c9cff17e7045cf0e4db93c1b550b27c8a0cb8bdc36e6a3f45d"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "0dfa05483ec6bfa2668f31ee32836b5e603f9d947211724f51154ccdaf9dedeb"
+    },
+    {
+      "id": "claude-agent-sdk",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/claude-agent-sdk",
+      "locales": {
+        "en": {
+          "path": "skills/en/claude-agent-sdk",
+          "sha256": "048ee8f3e441757c7d2010e47c16dc372e18e6601c37b39626bced8bd9524b57"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "6c175b531526cc519d2674e8e8ee1e4cecf48dfcfd5b2ac30bf60239394214c3"
+    },
+    {
+      "id": "agent-security",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/agent-security",
+      "locales": {
+        "en": {
+          "path": "skills/en/agent-security",
+          "sha256": "7125a5c2f3740afaa81cd9d2b319fe8a1bca396caee8cdccb1cb9553d41fd778"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "119c9e7361f9c5944fae4009e700a02f596caa2effbaab1587aef47d1599ddfe"
+    },
+    {
+      "id": "llm-gateway",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/llm-gateway",
+      "locales": {
+        "en": {
+          "path": "skills/en/llm-gateway",
+          "sha256": "26a9a1216f1d38af42ec064618ac4323463b7f3b73c22ae43857ce37c07b5551"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "1cb7f7cd77e4dee37d4db7a243e4e2114faaf14ced1cf89d78283db70105bc5e"
+    },
+    {
+      "id": "rag-pipeline",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/rag-pipeline",
+      "locales": {
+        "en": {
+          "path": "skills/en/rag-pipeline",
+          "sha256": "36c5bba8b46985ebc87159ecebbbe1fb87291bf0779cc37dbe2c0fd3ac2afe4e"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "14e2d1b1c3cba6b0b1d52a348c2aa469f74db6355aa3f74719b681312917508a"
     }
   ]
 }

@@ -50,8 +50,8 @@
 | `task_snapshot` | 完整 | `eventSeq` 去重合并，自动补洞 |
 | `message_ack` | 只读 | 时间线事件 |
 | `session_ack` | 只读 | 时间线事件 |
-| `task_interaction_request` | 只读 | 交互列表与事件；**不提供响应入口** |
-| `task_interaction_result` | 只读 | 更新交互状态 |
+| `task_interaction_request` | 完整 | 任务详情展示权限/表单；可实时响应 |
+| `task_interaction_result` | 完整 | 更新交互状态、错误与结果摘要 |
 | `interaction_url` | 只读 | 事件展示；URL 仅来自 bridge |
 | `artifact_content` | 只读 | 事件元数据 |
 | `artifact_upload_ready` / `_chunk_ack` / `_result` | 只读 | 事件元数据 |
@@ -71,7 +71,7 @@
 | `close_session` | 已建模 | 无看板入口（类型已定义） |
 | `cancel_turn` | 已建模 | 无看板入口 |
 | `send_message` | 已建模 | 无看板入口（多轮 UI 未开放） |
-| `task_interaction_response` | 已建模 | 无看板入口（交互响应 UI 未开放） |
+| `task_interaction_response` | 完整 | 任务详情 → 权限/表单交互 |
 | `get_artifact` | 未实现 | — |
 | `get_interaction_url` | 未实现 | — |
 | `artifact_upload_start` / `_chunk` / `_complete` | 未实现 | — |
@@ -82,6 +82,8 @@
 平台只把 `hello.capabilities` 当作能力边界：
 
 - 没有 `permission-mode` 时，下发 `permissionMode=full` 会被平台直接拒绝；
+- 没有 `task-interaction` 或 `execution.interactionEnabled=false` 时，拒绝 `allowInteractive=true`；
+- `permissionMode=full` 与 `allowInteractive=true` 同时出现会被拒绝（当前 bridge 的 full 通道不支持交互）；
 - 没有 `session-multi-turn` 时，拒绝 `sessionMode=conversation`；
 - 工具 `executionModes` 全部为 `single-turn` 时，拒绝开 conversation；
 - 没有 `capacity` 时，容量区域显示“未上报”，不猜默认值；
@@ -90,7 +92,7 @@
 ## 6. 明确不承诺
 
 - 不做 artifact 分块上传/下载与 CAS；
-- 不做交互（权限/表单/URL）的响应操作；
+- 不做 `auth-url` 交互的响应操作（permission / form 已支持）；
 - 不做多轮 `send_message` 的看板入口；
 - `task_snapshot.partialMessages` 未单独展示；重连后以 `events` 为准（半截文本不会写入平台库）；
 - 不提供 `beforeEventSeq` 向前翻页；补洞固定使用 `afterEventSeq`；
@@ -103,6 +105,7 @@ opc_hub 额外实现了不属于 wire protocol 的能力：
 
 - 能力层部署：通过普通 `run_task` 执行固定部署模板，解析 `OPC_DEPLOY` 哨兵；
 - 项目发现：通过普通 `run_task` 执行 `opc-project-scan`，解析 `OPC_PROJECT` 哨兵；
+- 项目能力 profile：通过 `plugin` 调用 `projects.profile` 检测项目类型；通过 `capabilities.status` / `capabilities.install` 读取/安装项目级能力；
 - 项目表、项目候选、从项目下发任务；
 - 这些是平台与设备侧 `opc-capabilities` 的约定，**没有修改 agent-bridge 协议**。
 

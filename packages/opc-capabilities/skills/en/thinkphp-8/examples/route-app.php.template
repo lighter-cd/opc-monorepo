@@ -1,0 +1,28 @@
+<?php
+/**
+ * ThinkPHP 8 Route File — Skeleton Template
+ *
+ * Expand with project-specific routes.
+ * Use `-` as word separator in route paths (e.g., /api/admin/audit-logs).
+ */
+use think\facade\Route;
+
+// =============================================
+// Public routes (no auth required)
+// =============================================
+// Route::get('/', 'IndexController/index');
+// Route::post('api/auth/login', 'AuthController/login');
+
+// =============================================
+// Authenticated API routes
+// =============================================
+// Route::group('api', function () {
+//     Route::group('admin', function () {
+//         Route::get('dashboard', 'admin.DashboardController/index');
+//     })->middleware('auth')->middleware('role', 'admin');
+// })->middleware('auth');
+
+// =============================================
+// Page routes (return HTML views)
+// =============================================
+// Route::get('login', 'AuthController/loginPage');

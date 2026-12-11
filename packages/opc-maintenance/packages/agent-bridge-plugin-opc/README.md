@@ -62,6 +62,7 @@ agent-bridge plugins install opc --from /path/to/opc-monorepo --yes
 - `capabilities.install`
 - `capabilities.rollback`
 - `projects.scan`
+- `projects.profile`
 - `projects.forget`
 
 方法语义见 `opc-maintenance` 的 `docs/maintenance-contract.md`。

@@ -2,21 +2,23 @@
 
 当前自动安装覆盖五个助手。安装器先检测目录；`--targets auto` 只安装检测到的助手。
 
-全局安装写用户级路径；项目级安装写 `<project>/.opc` 和项目级助手配置。项目级目前只实现 opencode，其它助手在 `--scope project` 下会返回“暂不支持项目级安装”。
+全局安装写用户级路径；项目级安装写 `<project>/.opc` 和项目级助手配置。项目级首批支持 opencode、CodeBuddy、Claude Code、Codex；DeepSeek Harness 仍后置。
 
 | 助手 | 全局 skill 目录 | 项目级 skill 目录 | MCP 配置 | 备注 |
 | --- | --- | --- | --- | --- |
-| Claude Code | `~/.claude/skills/<id>/SKILL.md` | 暂未实现 | `~/.claude.json` → `mcpServers` | 未安装时不创建 |
-| Codex | `~/.codex/skills/<id>/SKILL.md` | 暂未实现 | `~/.codex/config.toml` → `[mcp_servers.<id>]` | 只做 section upsert |
+| Claude Code | `~/.claude/skills/<id>/SKILL.md` | `<project>/.claude/skills/<id>/SKILL.md` | 全局 `~/.claude.json`；项目 `<project>/.mcp.json` | 未安装时不创建 |
+| Codex | `~/.codex/skills/<id>/SKILL.md` | `<project>/.agents/skills/<id>/SKILL.md` | 全局 `~/.codex/config.toml`；项目 `<project>/.codex/config.toml` | 项目配置仅对 trusted project 生效 |
 | opencode | `~/.config/opencode/skills/<id>/SKILL.md` | `<project>/.opencode/skills/<id>/SKILL.md` | 全局 `~/.config/opencode/opencode.json`；项目 `<project>/opencode.json`；均为 `mcp.servers` | V2 格式；若只有 `.jsonc`，输出手动片段 |
 | DeepSeek Harness | `$DSH_HOME/skills/<id>/SKILL.md`（默认 `~/.dsh/skills`） | 暂未实现 | `$DSH_HOME/cordis.patch.yml` → `insert` `@deepseek-ai/dsh-mcp-client` | target ID `deepseek-harness`（别名 `ds-harness`）；使用 YAML patch，不是 `mcpServers` JSON |
-| CodeBuddy | `~/.codebuddy/skills/<id>/SKILL.md` | 暂未实现 | `~/.codebuddy/.mcp.json` → `mcpServers` | 镜像软链，并写小写 `skill.md` 兼容 |
+| CodeBuddy | `~/.codebuddy/skills/<id>/SKILL.md` | `<project>/.codebuddy/skills/<id>/SKILL.md` | 全局 `~/.codebuddy/.mcp.json`；项目 `<project>/.mcp.json` | 镜像软链，并写小写 `skill.md` 兼容 |
 
 ## 原则
 
 - 不猜测未知助手的路径；
 - `--scope auto`：`ref=dev` 默认项目级，发布 ref 默认全局；显式 `--scope` 优先；
-- 项目级安装写 `<project>/.opc`、`<project>/.opencode/skills` 和 `<project>/opencode.json`，不写用户全局配置；
+- 项目级安装写 `<project>/.opc` 和对应助手的项目级目录，不写用户全局配置；
+- Codex 项目级 skill 使用 `.agents/skills`，MCP 使用 `.codex/config.toml`，只在 trusted project 生效；
+- DeepSeek Harness 项目级安装仍返回“暂不支持”，不猜测路径；
 - 配置解析失败时不覆盖，只输出手动片段；
 - 修改前备份为 `*.bak.<timestamp>`；
 - skill 优先使用 symlink 指向 release；失败回退复制；

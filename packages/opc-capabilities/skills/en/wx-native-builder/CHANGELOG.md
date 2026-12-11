@@ -1,0 +1,47 @@
+# Changelog
+- 2026-07-03 v7: Testing infrastructure (Jest + miniprogram-simulate)
+  - Added `references/testing.md`: comprehensive guide covering store/service/utils/component/page testing patterns, test harness setup, `wx` mock API reference, common issues, and testing philosophy
+  - Added test harness templates to `examples/`:
+    - `jest.config.template.js` — Jest runner configuration (uses `/tests/` subdirectories, not `__tests__`)
+    - `tsconfig.test.template.json` — TypeScript config for tests (CommonJS target for Jest)
+    - `test/jest.setup.template.ts` — global setup (installs `wx` mock)
+    - `test/wx-mock.template.ts` — in-memory mock of `wx` storage/request/UI/navigation APIs
+    - `test/simulate.template.ts` — helpers for rendering pages/components with `miniprogram-simulate` (`loadPage`, `reinstallWxMock`)
+    - `test/types.template.d.ts` — ambient type declarations for `miniprogram-simulate`
+  - Extracted `project.config.json` to `examples/project.config.template.json` (growing content justifies separate template; includes `packOptions.ignore` for `tests` folder exclusion)
+  - Updated directory structure in SKILL.md to show `*/tests/` subdirectories and test harness files
+  - Added "Writing unit and component tests" to "When to Use" section
+  - Added new SOP Step 5: "Write Tests (Optional but Recommended)" with setup + execution guidance
+  - Updated Step 6 (Checklist) to include test-related items (tests written, `npm test` passes, `project.config.json` excludes `tests` folder)
+  - Updated Step 4 template-reference table: added `project.config.template.json` to project initialization row; added testing row
+  - Clarified "Related Skills" table: `playwright-e2e` is for end-to-end testing in real/simulated WeChat environment (complementary to unit/component tests)
+  - Rationale: unit/component tests verify logic in isolation (fast, deterministic, run on every commit); e2e tests verify the app as a whole (slower, run before release). Use both layers to balance speed and confidence.
+- 2026-07-03 v6: Enforce mandatory miniprogram/ subdirectory structure, removed flat structure option; pin mobx-miniprogram@^6.12.3 and mobx-miniprogram-bindings@^6.0.0; add .gitignore template (examples/gitignore.template); update project.config.json template with packNpmManually/packNpmRelationList fields
+- 2026-07-03 v5: Rendering engine switching (Skyline / WebView)
+  - Added `references/rendering-engine.md`: engine comparison, app-wide + per-page enable, revert steps, `rendererOptions.skyline` field reference, when-to-choose guidance, and WebView→Skyline migration cautions
+  - Added a "Skyline renderer" app.json variant to `references/templates.md` (paired with custom navigation) plus a caution pointing at the reference doc
+  - Wired pointers into SKILL.md: new "When to Use" bullet and a Step 4 template-reference row for the rendering engine
+  - Rationale for using a reference doc (not just a snippet): switching to Skyline carries real behavioral differences (narrower WXSS/component surface, layout defaults, mandatory custom navigation) that need explanation beyond the config block
+- 2026-07-03 v4: Move navigation-bar to examples/ as verbatim drop-in files
+  - Extracted the four navigation-bar source files (ts/wxml/wxss/json) into `examples/navigation-bar/` — the full 96-line WeUI stylesheet is now shipped complete instead of elided with `/* ... */`
+  - Slimmed the `references/templates.md` Navigation Bar section to the contract (props/events/slots table), usage examples, install steps, and a pointer to `examples/navigation-bar/`
+  - Rationale: the nav bar is a copied-verbatim component, not an adapt-per-feature pattern, so it belongs in `examples/` (matching the other skills' drop-in convention) rather than embedded in the adapt-pattern template doc
+  - Added a "Custom navigation bar" row to the Step 4 template-reference table pointing at `examples/navigation-bar/`
+- 2026-07-03 v3: Directory structure, navigation-bar template, typings guidance
+  - Documented two directory layouts (Option A `miniprogram/` subdir — official recommended; Option B flat root)
+  - Added the reusable custom `navigation-bar` component template (ts/wxml/wxss/json) with property/event/slot contract, for projects using `navigationStyle: "custom"`
+  - Added an app.json "custom navigation" variant showing global `navigation-bar` registration
+  - Added `typings/` guidance: `typings/types/**` (wx API surface) is an auto-generated dependency (DevTools scaffold or `miniprogram-api-typings` npm package) — never hand-written; only `typings/index.d.ts` (project ambient types) is a maintained template
+- 2026-06-30 v2: Refactored into SOP format, full tech stack upgrade
+  - Restructured SKILL.md as SOP (Overview → 5-step SOP → Checklist)
+  - Tech stack upgrade: mandatory TypeScript + Vant Weapp + mobx-miniprogram
+  - Extracted all inline code templates to `references/templates.md`; SKILL.md only references them
+  - Added four new specification sections in `references/rules.md`: TypeScript mandatory rules, Vant Weapp usage, mobx-miniprogram state management, component abstraction principles
+  - Added full TS + Vant + mobx templates to `references/templates.md`: App config, Page, Component, Store, Service, Utils (request wrapper)
+  - Component abstraction: components never initiate requests/navigation, 4-tier architecture (pages → components → stores → services)
+  - Preserved original rules (rpx, tag mapping, React/Vue prohibition, lifecycle, JSON config, event binding) and supplemented with Vant content
+- 2026-05-18 v1: Initial version
+  - Created wx-native-builder skill SKILL.md
+  - Defined 4-file contract for page/component output
+  - Established 750rpx layout, mandatory lifecycle, native component tag rules
+  - Created references/rules.md specification and references/templates.md code templates

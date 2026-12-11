@@ -313,6 +313,29 @@ tbody tr.clickable:hover { background: #131e2d; }
 pre.diff { margin: 0; padding: 14px; background: #070b11; max-height: 420px; overflow: auto; font-size: 11.5px; line-height: 1.5; }
 pre.result { margin: 0; padding: 14px; background: #070b11; max-height: 360px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
 .interaction { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 9px; background: #0c1521; }
+.interaction-list { display: flex; flex-direction: column; gap: 10px; }
+.interaction-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.interaction-body { display: flex; flex-direction: column; gap: 8px; }
+.interaction-message { font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.interaction-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.interaction-option {
+  display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+  border: 1px solid var(--line-soft); border-radius: 8px; background: #0a121c;
+  font-size: 12.5px; cursor: pointer;
+}
+.interaction-option:hover { border-color: #33465f; background: #0e1a29; }
+.interaction-option input { accent-color: #5aa9ff; }
+.interaction-option-name { font-weight: 600; }
+.interaction-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.interaction-label { color: var(--muted); }
+.interaction-label .required { color: var(--bad); }
+.interaction-field input, .interaction-field select, .interaction-field textarea {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: #0a121c; color: var(--text); outline: none;
+}
+.interaction-field textarea { min-height: 64px; resize: vertical; font-family: var(--mono); font-size: 12px; }
+.interaction-raw { border-top: 1px dashed var(--line-soft); padding-top: 6px; }
+.interaction-raw summary { cursor: pointer; color: var(--muted-2); font-size: 11px; }
 .sparkline { width: 100%; height: 54px; display: block; }
 
 /* ------------------------------- modal / toast ------------------------------- */

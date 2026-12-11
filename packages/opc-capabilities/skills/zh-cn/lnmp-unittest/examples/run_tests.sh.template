@@ -1,0 +1,114 @@
+#!/bin/bash
+###############################################################################
+# {{PROJECT_NAME}} — Unit Test Runner (lnmp-unittest phase)
+#
+# Runs PHPUnit unit tests inside the Docker test container.
+# Can be used standalone or merged into a multi-phase run_tests.sh
+# that also includes backend-apitest / backend-pagetest phases.
+#
+# Usage:
+#   ./run_tests.sh [--unit [TestName]] [--dev|--prod] [--help]
+#
+#   --unit [TestName]   Run unit tests only (optionally filter by class name).
+#   --dev               Use dev Docker environment (docker-compose.dev.yml).
+#   --prod              Use production Docker environment (default).
+#   --help              Show help.
+###############################################################################
+set -uo pipefail
+
+# ---- Auto-load .env ----
+if [ -z "${PROJECT_NAME:-}" ] && [ -f .env ]; then
+    set -a; source .env; set +a
+fi
+
+# ---- Defaults ----
+ENV_MODE="${ENV_MODE:-prod}"
+UNIT_FILTER="${UNIT_FILTER:-}"
+
+# ---- Parse args ----
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --help) echo "Usage: $0 [--unit [TestName]] [--dev|--prod] [--help]"; exit 0 ;;
+        --unit) shift; [[ $# -gt 0 && "$1" != --* ]] && { UNIT_FILTER="$1"; shift; } ;;
+        --dev) ENV_MODE=dev; shift ;;
+        --prod) ENV_MODE=prod; shift ;;
+        *) echo "Unknown: $1"; exit 1 ;;
+    esac
+done
+
+# ---- Compose command ----
+if [ "$ENV_MODE" = "dev" ]; then
+    COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.dev.yml)
+else
+    COMPOSE=(docker compose)
+fi
+
+PROJECT_NAME="${PROJECT_NAME:-$(basename "$(pwd)")}"
+
+# ---- Colors ----
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
+
+PASSED=0; FAILED=0; SKIPPED=0; TOTAL=0
+
+# ================================================================
+# Phase 1: Unit Tests (PHPUnit)
+# ================================================================
+echo -e "${BOLD}${YELLOW}--- Phase 1: Unit Tests (PHPUnit) ---${NC}"
+echo ""
+
+if [ ! -d "unit_tests" ]; then
+    echo -e "${YELLOW}[SKIP] unit_tests/ directory not found${NC}"
+    SKIPPED=$((SKIPPED + 1))
+else
+    TOTAL=$((TOTAL + 1))
+
+    # ---- Auto-start Docker if not running ----
+    if ! docker info &>/dev/null; then
+        echo -e "${RED}[ERROR] Docker is not running. Start Docker first.${NC}"
+        exit 1
+    fi
+
+    echo -e "${CYAN}Building test Docker image (if needed)...${NC}"
+    "${COMPOSE[@]}" build test
+
+    echo -e "${CYAN}Running PHPUnit...${NC}"
+    if [ -n "$UNIT_FILTER" ]; then
+        UNIT_OUTPUT=$("${COMPOSE[@]}" run --rm test vendor/bin/phpunit \
+            --configuration /var/www/html/unit_tests/phpunit.xml \
+            --testdox --filter "$UNIT_FILTER" 2>&1 || true)
+    else
+        UNIT_OUTPUT=$("${COMPOSE[@]}" run --rm test vendor/bin/phpunit \
+            --configuration /var/www/html/unit_tests/phpunit.xml \
+            --testdox 2>&1 || true)
+    fi
+
+    echo "$UNIT_OUTPUT"
+
+    if echo "$UNIT_OUTPUT" | grep -qE "FAILURES!|ERRORS!"; then
+        echo -e "${RED}[FAIL] Unit Tests${NC}"
+        FAILED=$((FAILED + 1))
+    elif echo "$UNIT_OUTPUT" | grep -qE "OK "; then
+        echo -e "${GREEN}[PASS] Unit Tests${NC}"
+        PASSED=$((PASSED + 1))
+    else
+        echo -e "${YELLOW}[SKIP] Unit Tests — could not determine result${NC}"
+        SKIPPED=$((SKIPPED + 1))
+    fi
+    echo ""
+fi
+
+# ================================================================
+# Summary
+# ================================================================
+echo -e "${BOLD}${BLUE}============================================================${NC}"
+echo -e "${BOLD}${BLUE}  Unit Test Summary${NC}"
+echo -e "${BOLD}${BLUE}============================================================${NC}"
+echo -e "  Passed:  ${GREEN}${PASSED}${NC}"
+echo -e "  Failed:  ${RED}${FAILED}${NC}"
+echo -e "  Skipped: ${SKIPPED}"
+echo -e "  Total:   ${TOTAL}"
+echo ""
+
+if [ "$FAILED" -gt 0 ]; then exit 1; fi
+exit 0

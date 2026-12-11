@@ -150,6 +150,11 @@ export interface InteractionRecord {
   deviceId: string;
   kind: string;
   state: string;
+  /** bridge 的交互生命周期；pending 才允许继续响应 */
+  requestState: string | null;
+  responseStatus: string | null;
+  errorCode: string | null;
+  resultSeq: number | null;
   turnId: string | null;
   expiresAt: string | null;
   payload: Record<string, unknown>;
@@ -398,6 +403,10 @@ function interactionFromRow(row: Row): InteractionRecord {
     deviceId: String(row['device_id']),
     kind: String(row['kind']),
     state: String(row['state']),
+    requestState: nullableString(row['request_state']),
+    responseStatus: nullableString(row['response_status']),
+    errorCode: nullableString(row['error_code']),
+    resultSeq: nullableNumber(row['result_seq']),
     turnId: nullableString(row['turn_id']),
     expiresAt: nullableString(row['expires_at']),
     payload: parseJson<Record<string, unknown>>(row['payload'], {}),
@@ -631,6 +640,10 @@ CREATE TABLE IF NOT EXISTS interactions (
   device_id TEXT NOT NULL,
   kind TEXT NOT NULL,
   state TEXT NOT NULL,
+  request_state TEXT,
+  response_status TEXT,
+  error_code TEXT,
+  result_seq INTEGER,
   turn_id TEXT,
   expires_at TEXT,
   payload TEXT NOT NULL DEFAULT '{}',
@@ -683,6 +696,10 @@ export class Store {
     this.ensureColumn('tasks', 'task_kind', "TEXT NOT NULL DEFAULT 'task'");
     this.ensureColumn('tasks', 'metadata', "TEXT NOT NULL DEFAULT '{}'");
     this.ensureColumn('devices', 'plugins', "TEXT NOT NULL DEFAULT '[]'");
+    this.ensureColumn('interactions', 'request_state', 'TEXT');
+    this.ensureColumn('interactions', 'response_status', 'TEXT');
+    this.ensureColumn('interactions', 'error_code', 'TEXT');
+    this.ensureColumn('interactions', 'result_seq', 'INTEGER');
     this.db.exec('UPDATE devices SET online = 0, stale = 0;');
     this.db.exec('UPDATE tasks SET pending_ack = 0 WHERE pending_ack = 1;');
   }
@@ -1225,11 +1242,16 @@ export class Store {
     this.db
       .prepare(
         `INSERT INTO interactions (
-          request_id, task_id, device_id, kind, state, turn_id, expires_at, payload,
-          response_id, result, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          request_id, task_id, device_id, kind, state, request_state, response_status,
+          error_code, result_seq, turn_id, expires_at, payload, response_id, result,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(request_id) DO UPDATE SET
           state = excluded.state,
+          request_state = excluded.request_state,
+          response_status = excluded.response_status,
+          error_code = excluded.error_code,
+          result_seq = excluded.result_seq,
           expires_at = excluded.expires_at,
           payload = excluded.payload,
           response_id = excluded.response_id,
@@ -1242,6 +1264,10 @@ export class Store {
         interaction.deviceId,
         interaction.kind,
         interaction.state,
+        interaction.requestState,
+        interaction.responseStatus,
+        interaction.errorCode,
+        interaction.resultSeq,
         interaction.turnId,
         interaction.expiresAt,
         JSON.stringify(interaction.payload),
@@ -1250,6 +1276,13 @@ export class Store {
         interaction.createdAt,
         interaction.updatedAt,
       );
+  }
+
+  getInteraction(taskId: string, requestId: string): InteractionRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM interactions WHERE task_id = ? AND request_id = ?')
+      .get(taskId, requestId) as Row | undefined;
+    return row ? interactionFromRow(row) : null;
   }
 
   listInteractions(taskId: string): InteractionRecord[] {

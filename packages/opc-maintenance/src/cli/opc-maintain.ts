@@ -199,6 +199,7 @@ function usage(): void {
   opc-maintain install (--pack <dir|tarball> [--pack <dir|tarball>...] | --pack-index <file>) --ref <ref> [--commit <sha>]
                        [--targets auto|all|none|<ids>]
                        [--scope auto|global|project] [--project <dir>]
+                       [--profile <id>] [--capabilities <id[,id]>] [--locale zh-cn|en]
                        [--force] [--opc-home <dir>] [--pack-cache <dir>] [--jsonl]
   opc-maintain status [--json] [--scope auto|global|project] [--project <dir>]
   opc-maintain rollback --to <release> [--scope auto|global|project]
@@ -206,6 +207,7 @@ function usage(): void {
   opc-maintain uninstall [--scope project|global|all] [--project <dir>] [--json]
   opc-maintain scan [--pack <dir|tarball>] [--roots <dir[,dir]>] [--max-projects <n>]
                     [--timeout-ms <n>] [--json]
+  opc-maintain profile --project <dir> [--pack <dir|tarball>] [--timeout-ms <n>] [--json]
   opc-maintain forget --path <dir> [--path <dir>...]
                       [--source all|<ids>] [--apply]
                       [--allow-apply-forget] [--backup-dir <dir>]
@@ -238,6 +240,15 @@ async function commandInstall(args: string[]): Promise<void> {
   if (ref !== 'dev' && !commit) {
     throw new Error('发布安装需要 --commit <40 位小写十六进制>');
   }
+  const profile = argValue(args, '--profile');
+  const capabilities = (argValue(args, '--capabilities') ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const locale = argValue(args, '--locale');
+  if (locale && locale !== 'zh-cn' && locale !== 'en') {
+    throw new Error(`未知 --locale：${locale}（可选 zh-cn|en）`);
+  }
   const packDirs = await resolvePackDirs(args, true, ref, commit ?? undefined);
   const [packDir, ...extraPacks] = packDirs;
   if (!packDir) throw new Error('至少需要一个能力包');
@@ -253,6 +264,9 @@ async function commandInstall(args: string[]): Promise<void> {
     ...(hasFlag(args, '--force') ? { force: true } : {}),
     ...(commit ? { expectedCommit: commit } : {}),
     targets: argValue(args, '--targets') ?? 'auto',
+    ...(profile ? { profile } : {}),
+    ...(capabilities.length > 0 ? { capabilities } : {}),
+    ...(locale ? { locale } : {}),
     nodePath: nodePath(args),
     emit: deployEmitter(args),
   });
@@ -269,6 +283,9 @@ async function commandInstall(args: string[]): Promise<void> {
     );
     process.stdout.write(
       `   targets: cli=${result.status.targets.cli} assistants=${Object.keys(result.status.targets.assistants).join(',') || '无'}\n`,
+    );
+    process.stdout.write(
+      `   profile: ${result.status.profile ?? 'all'}${result.status.locale ? ` · locale=${result.status.locale}` : ''}\n`,
     );
     for (const warning of result.warnings) process.stdout.write(`⚠ ${warning}\n`);
   }
@@ -479,18 +496,24 @@ async function uninstallOne(
           : join(userHome, '.config', 'opencode', 'opencode.json');
         notes.push(...(await removeJsonMcp(file, 'opencode', backupRoot)));
       } else if (assistantId === 'claude-code') {
-        notes.push(...(await removeJsonMcp(join(userHome, '.claude.json'), 'mcpServers', backupRoot)));
+        const file = installed.mcp?.path ?? join(userHome, '.claude.json');
+        notes.push(...(await removeJsonMcp(file, 'mcpServers', backupRoot)));
       } else if (assistantId === 'codebuddy') {
-        notes.push(
-          ...(await removeJsonMcp(join(userHome, '.codebuddy', '.mcp.json'), 'mcpServers', backupRoot)),
-        );
+        const file = installed.mcp?.path ?? join(userHome, '.codebuddy', '.mcp.json');
+        notes.push(...(await removeJsonMcp(file, 'mcpServers', backupRoot)));
       } else if (assistantId === 'codex') {
-        notes.push(...(await removeTomlSection(join(userHome, '.codex', 'config.toml'), backupRoot)));
+        const file = installed.mcp?.path ?? join(userHome, '.codex', 'config.toml');
+        notes.push(...(await removeTomlSection(file, backupRoot)));
       } else if (assistantId === 'deepseek-harness') {
         const dshHome = process.env['DSH_HOME']
           ? resolve(expandHome(process.env['DSH_HOME'], userHome))
           : join(userHome, '.dsh');
-        notes.push(...(await removeDshBlock(join(dshHome, 'cordis.patch.yml'), backupRoot)));
+        notes.push(
+          ...(await removeDshBlock(
+            installed.mcp?.path ?? join(dshHome, 'cordis.patch.yml'),
+            backupRoot,
+          )),
+        );
       }
     } catch (error) {
       notes.push(`${assistantId}: 配置清理失败：${(error as Error).message}`);
@@ -618,6 +641,45 @@ async function commandScan(args: string[]): Promise<void> {
   ok('scan', parsed);
 }
 
+
+async function commandProfile(args: string[]): Promise<void> {
+  const [packDir] = await resolvePackDirs(args, false);
+  if (!packDir) throw new Error('未找到能力包');
+  let entry = join(packDir, 'dist', 'cli', 'project-profile.js');
+  if (!existsSync(entry)) {
+    const manifest = await readManifest(packDir);
+    const capability =
+      manifest?.capabilities.find((item) => item.id === 'project-profile') ??
+      manifest?.capabilities.find(
+        (item) => item.kind === 'cli' && item.entry?.endsWith('project-profile.js'),
+      );
+    if (capability?.entry) entry = join(packDir, capability.entry);
+  }
+  if (!existsSync(entry)) {
+    throw new Error(`能力包缺少 profile 入口：${entry}`);
+  }
+  const project = argValue(args, '--project');
+  if (!project) throw new Error('profile 需要 --project <dir>');
+  const timeoutMs = argValue(args, '--timeout-ms');
+  const timeout = Math.max(500, Math.min(Number(timeoutMs ?? 60_000) || 60_000, 120_000));
+  const result = await runProcess(
+    nodePath(args),
+    [entry, 'detect', '--project', resolve(project), '--format', 'json'],
+    packDir,
+    timeout,
+  );
+  if (result.code !== 0) {
+    throw new Error(result.stderr.trim() || `profile 进程退出码 ${result.code}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(result.stdout);
+  } catch {
+    throw new Error('profile 结果不是有效 JSON');
+  }
+  ok('profile', parsed);
+}
+
 /* ---------------------------------- forget --------------------------------- */
 
 async function commandForget(args: string[]): Promise<void> {
@@ -722,6 +784,7 @@ async function main(): Promise<void> {
   if (command === 'rollback') return commandRollback(args);
   if (command === 'uninstall') return commandUninstall(args);
   if (command === 'scan') return commandScan(args);
+  if (command === 'profile') return commandProfile(args);
   if (command === 'forget') return commandForget(args);
   if (command === 'list') {
     const [packDir] = await resolvePackDirs(

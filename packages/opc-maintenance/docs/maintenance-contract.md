@@ -36,6 +36,7 @@ agent-bridge 通过 `hello.plugins` 声明支持：
 | `capabilities.install` | 安装/更新能力层 | `device:maintain` |
 | `capabilities.rollback` | 回滚到指定 release | `device:maintain` |
 | `projects.scan` | 只读扫描项目元数据 | `device:read` |
+| `projects.profile` | 只读检测项目类型并推荐能力 profile | `device:read` |
 | `projects.forget` | 清除项目/session 记录；默认 dry-run | dry-run: `device:read`；apply: `device:maintain` |
 
 不在白名单中的方法一律拒绝。执行器不得提供任意 shell、任意 CLI 参数或自由 prompt。
@@ -105,6 +106,9 @@ agent-bridge 通过 `hello.plugins` 声明支持：
   "scope": "global|project",
   "project": "/abs/path",
   "targets": "cli,opencode",
+  "profile": "web-h5-php",
+  "capabilities": ["hard-constraints", "lnmp-docker"],
+  "locale": "zh-cn",
   "force": false
 }
 ```
@@ -115,6 +119,8 @@ agent-bridge 通过 `hello.plugins` 声明支持：
 - `commit` 必填且为 40 位小写十六进制；
 - `scope` 默认按 ref 决定：`dev` → `project`，其它 → `global`；
 - `targets` 默认 `auto`，只允许 manifest 中的能力 ID、`cli`、`auto`、`all`、`none`；
+- `profile` / `capabilities` 选择项目级 skills；`capabilities` 优先于 profile；
+- `locale` 只允许 `zh-cn` / `en`；
 - `force` 只用于显式覆盖项目级 dev 安装；
 - 不接受 Git token、私钥、环境变量。
 
@@ -180,7 +186,24 @@ agent-bridge 通过 `hello.plugins` 声明支持：
 - 不读取 prompt、回复、文件内容、环境变量、令牌、shell history；
 - `roots` 必须规范化；不接受相对路径。
 
-### 4.5 `projects.forget`
+### 4.5 `projects.profile`
+
+参数：
+
+```json
+{ "project": "/abs/path" }
+```
+
+结果：`opc-project-profile detect` 的 JSON，包含 `profile`、`detected`、`recommended`、
+`overrides`、`reasons`。
+
+约束：
+
+- 只读；
+- 只读取项目结构元数据（composer/package/docker/views 等），不读源码正文；
+- 不写配置、不执行项目命令。
+
+### 4.6 `projects.forget`
 
 参数：
 

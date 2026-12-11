@@ -221,6 +221,9 @@ external_sandbox = false        # 仅 CodeBuddy 的 full 需要
 | `minimax-code` | `--permission full` | headless、ACP | ACP 会话 |
 | `trae-cli` | `--yolo` | headless、ACP | ACP 会话 |
 
+逐 Agent 的交互能力（permission/form），以及不可由平台直接选择的内部通道，见
+[`site/src/content/docs/zh-cn/concepts/execution-channels.md`](site/src/content/docs/zh-cn/concepts/execution-channels.md)。
+
 ACP 模式恒为 `default`（走原生权限确认，不用绕过参数），所以 `full` 请求要么走 headless、要么被拒绝，
 不会悄悄降级。agy 的 full 旗标使用专用模板放在 `-p` 之前，确保 prompt 始终位于 argv 末尾。
 full conversation 使用受管 headless + 完整 canonical transcript 重放；default 的后续 `send_message` 回合按上表通道续会话，

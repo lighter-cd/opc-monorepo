@@ -3,11 +3,14 @@ import type {
   Device,
   DeviceDetail,
   DispatchInput,
+  InteractionResponseInput,
   MaintenanceRequest,
   Overview,
   Project,
   ProjectCandidate,
+  ProjectCapabilityStatus,
   ProjectDetail,
+  ProjectProfileReport,
   Task,
   TaskDetail,
   TaskEvent,
@@ -103,6 +106,11 @@ export const api = {
       `/api/tasks/${encodeURIComponent(id)}/cancel`,
       { method: 'POST', body: '{}' },
     ),
+  respondInteraction: (taskId: string, requestId: string, input: InteractionResponseInput) =>
+    request<{ ok: boolean; responseId: string }>(
+      `/api/tasks/${encodeURIComponent(taskId)}/interactions/${encodeURIComponent(requestId)}/respond`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
   syncTask: (id: string) =>
     request<{ ok: boolean; requestId: string }>(`/api/tasks/${encodeURIComponent(id)}/sync`, {
       method: 'POST',
@@ -149,6 +157,29 @@ export const api = {
   projects: () => request<{ projects: Project[] }>('/api/projects'),
   projectDetail: (id: string) =>
     request<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}/detail`),
+  projectProfile: (id: string) =>
+    request<{ project: Project; profile: ProjectProfileReport }>(
+      `/api/projects/${encodeURIComponent(id)}/profile`,
+    ),
+  projectCapabilities: (id: string) =>
+    request<{ project: Project; status: ProjectCapabilityStatus }>(
+      `/api/projects/${encodeURIComponent(id)}/capabilities`,
+    ),
+  installProjectCapabilities: (
+    id: string,
+    input: {
+      ref?: string;
+      commit?: string;
+      profile?: string;
+      capabilities?: string[];
+      locale?: 'zh-cn' | 'en';
+      targets?: string;
+    },
+  ) =>
+    request<{ request: MaintenanceRequest }>(
+      `/api/projects/${encodeURIComponent(id)}/capabilities/install`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
   createProject: (input: {
     deviceId: string;
     cwd: string;
