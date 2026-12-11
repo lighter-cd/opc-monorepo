@@ -24,12 +24,15 @@ opc-capabilities-pack-<version>-<short>.tar.gz
     cli/game-doctor.js
     cli/game-deploy.js
     cli/agent-doctor.js
+    cli/c-engine-doctor.js
+    cli/c-engine-build.js
     mcp/server.js
   skills/
     project-discovery/
     pixijs/
     unity/<unity-skill-id>/
     mcp-builder/
+    c/<c-skill-id>/
     zh-cn/<skill-id>/
     en/<skill-id>/
 ```
@@ -53,9 +56,10 @@ opc_hub ──plugin──▶ agent-bridge ──fixed argv──▶ opc-mainten
                                                          └─ 执行 projects.forget
 ```
 
-`opc-capabilities` 只提供 `scan`、`project-profile` 检测、`game-doctor` / `agent-doctor`
-只读诊断等实现；`opc-maintenance` 负责把 profile 选中的 skills/MCP/CLI 安装到全局或项目级，
-`forget` 使用维护工具自身实现。
+`opc-capabilities` 只提供 `scan`、`project-profile` 检测、`game-doctor` / `agent-doctor` /
+`c-engine-doctor` 只读诊断等实现；`c-engine-build` 是显式 Docker 构建 CLI（默认 dry-run）。
+`opc-maintenance` 负责把 profile 选中的 skills/MCP/CLI 安装到全局或项目级，`forget` 使用
+维护工具自身实现。
 
 `manifest.profiles` 按项目类型组织能力；`capabilities[].locales` 为同一 skill 提供
 `zh-cn` / `en` 两种目录。安装时 `opc-maintain install --profile <id> --locale <lang>`

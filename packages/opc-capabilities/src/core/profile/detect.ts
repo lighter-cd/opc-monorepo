@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 
 export type PhpFramework = 'thinkphp' | 'slim' | 'laravel' | 'unknown';
@@ -39,6 +39,14 @@ export interface ProjectProfileReport {
     nodeBackend: string | null;
     webFramework: string | null;
     rag: boolean;
+    c: boolean;
+    cmake: boolean;
+    cStandard: string | null;
+    sdl3: boolean;
+    sdlGpu: boolean;
+    cGraphicsEngine: boolean;
+    docker: boolean;
+    shaders: boolean;
   };
   recommended: {
     profile: string;
@@ -57,6 +65,21 @@ const PROFILE_PIXIJS_WECHAT = 'pixijs-wechat';
 const PROFILE_PIXIJS_DOUYIN = 'pixijs-douyin';
 const PROFILE_UNITY3D = 'unity3d';
 const PROFILE_NODE_TS_AGENT_WEB = 'node-ts-agent-web';
+const PROFILE_C_GRAPHICS_ENGINE = 'c-graphics-engine';
+const C_ENGINE_CAPABILITIES = [
+  'c-sdl3-engine',
+  'c-sdl3-docker',
+  'c-sdl3-gpu',
+  'c-shader-pipeline',
+  'c-engine-testing',
+  'cmake',
+  'static-analysis',
+  'sanitizers',
+  'valgrind',
+  'custom-allocators',
+  'memory-safe-c-cpp',
+  'gdb',
+];
 const UNITY_SKILLS = [
   'unity3d',
   'unity-csharp-scripting',
@@ -396,6 +419,102 @@ async function detectNodeAgent(
   };
 }
 
+async function readTextFile(path: string, maxBytes = 512 * 1024): Promise<string | null> {
+  try {
+    const info = await stat(path);
+    if (!info.isFile() || info.size > maxBytes) return null;
+    return await readFile(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+async function hasExtension(
+  project: string,
+  dirs: string[],
+  extensions: string[],
+  maxDepth = 2,
+): Promise<boolean> {
+  const walk = async (dir: string, depth: number): Promise<boolean> => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (entry.isFile() && extensions.some((ext) => entry.name.endsWith(ext))) return true;
+      if (entry.isDirectory() && depth < maxDepth && !entry.name.startsWith('.')) {
+        if (entry.name === 'node_modules' || entry.name === 'build' || entry.name === 'dist') continue;
+        if (await walk(join(dir, entry.name), depth + 1)) return true;
+      }
+    }
+    return false;
+  };
+  for (const relative of dirs) {
+    const dir = relative ? join(project, relative) : project;
+    if (await walk(dir, 0)) return true;
+  }
+  return false;
+}
+
+interface CGraphicsEngineDetection {
+  detected: boolean;
+  c: boolean;
+  cmake: boolean;
+  cStandard: string | null;
+  sdl3: boolean;
+  sdlGpu: boolean;
+  docker: boolean;
+  shaders: boolean;
+  reason?: string;
+}
+
+async function detectCGraphicsEngine(project: string): Promise<CGraphicsEngineDetection> {
+  const cmakeText = await readTextFile(join(project, 'CMakeLists.txt'));
+  const cmake = cmakeText !== null;
+  const cLanguage = cmakeText
+    ? /project\s*\([^)]*\bC\b[^)]*\)/s.test(cmakeText) ||
+      /LANGUAGES\s+[^)]*\bC\b/s.test(cmakeText)
+    : false;
+  const cStandard = cmakeText
+    ? (/CMAKE_C_STANDARD\s+([0-9]+)/.exec(cmakeText)?.[1] ?? null)
+    : null;
+  const c = await hasExtension(project, ['', 'src', 'source', 'apps'], ['.c'], 2);
+  const sdl3 = Boolean(
+    cmakeText &&
+      /find_package\s*\(\s*SDL3|SDL3::SDL3|SDL3_shadercross|SDL_shadercross|pkg_check_modules\s*\([^)]*SDL3/i.test(
+        cmakeText,
+      ),
+  );
+  const shaders = await hasExtension(
+    project,
+    ['shaders', 'assets/shaders'],
+    ['.hlsl', '.glsl', '.spv', '.msl', '.dxil'],
+    2,
+  );
+  const sdlGpu = Boolean(
+    sdl3 &&
+      (shaders || (cmakeText && /SDL_GPU|SDL_CreateGPUDevice|SDL_GPUShaderFormat/i.test(cmakeText))),
+  );
+  const docker =
+    (await exists(join(project, 'Dockerfile'))) ||
+    (await exists(join(project, 'docker', 'Dockerfile'))) ||
+    (await exists(join(project, 'Dockerfile.dev'))) ||
+    (await exists(join(project, 'compose.yml'))) ||
+    (await exists(join(project, 'docker-compose.yml')));
+  const detected = cmake && cLanguage && c && (sdl3 || sdlGpu || shaders);
+  if (!detected) {
+    return { detected, c, cmake, cStandard, sdl3, sdlGpu, docker, shaders };
+  }
+  return {
+    detected,
+    c,
+    cmake,
+    cStandard,
+    sdl3,
+    sdlGpu,
+    docker,
+    shaders,
+    reason: `检测到 C 图形引擎（CMake${cStandard ? ` C${cStandard}` : ''}${sdl3 ? '；SDL3' : ''}${shaders ? '；shaders' : ''}${docker ? '；Docker' : '；缺少 Docker'}）`,
+  };
+}
+
 async function detectMinigameProvider(
   project: string,
   packageJson: Record<string, unknown> | null,
@@ -499,6 +618,7 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
   const pixi = await detectPixiH5(project, packageJson);
   const minigame = await detectMinigameProvider(project, packageJson);
   const unity = await detectUnity(project);
+  const cEngine = await detectCGraphicsEngine(project);
   const nodeAgent = await detectNodeAgent(project, packageJson, composerExists);
   const overrides = await readOverrides(project);
 
@@ -515,6 +635,7 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
   if (pixi.detected && pixi.reason) reasons.push(pixi.reason);
   if (minigame.detected && minigame.reason) reasons.push(minigame.reason);
   if (unity.detected && unity.reason) reasons.push(unity.reason);
+  if (cEngine.detected && cEngine.reason) reasons.push(cEngine.reason);
   if (nodeAgent.detected && nodeAgent.reason) reasons.push(nodeAgent.reason);
 
   let detectedProfile: string | null = null;
@@ -525,6 +646,7 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
     detectedProfile = PROFILE_PIXIJS_DOUYIN;
   else if (pixi.detected) detectedProfile = PROFILE_PIXIJS_H5;
   else if (unity.detected) detectedProfile = PROFILE_UNITY3D;
+  else if (cEngine.detected) detectedProfile = PROFILE_C_GRAPHICS_ENGINE;
   else if (nodeAgent.detected) detectedProfile = PROFILE_NODE_TS_AGENT_WEB;
   else if (php) detectedProfile = frontend ? PROFILE_WEB_H5_PHP : PROFILE_PHP_BACKEND;
 
@@ -540,13 +662,15 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
             ? new Set(['pixijs', 'pixijs-game', 'pixijs-minigame-adapter', 'pixijs-douyin-minigame'])
             : profile === PROFILE_UNITY3D
               ? new Set(UNITY_SKILLS)
-              : profile === PROFILE_NODE_TS_AGENT_WEB
-                ? new Set([
-                    ...NODE_AGENT_CAPABILITIES,
-                    ...(frontend || e2e ? ['playwright-e2e'] : []),
-                    ...(nodeAgent.rag ? ['rag-pipeline'] : []),
-                  ])
-                : new Set(BASE_CAPABILITIES);
+              : profile === PROFILE_C_GRAPHICS_ENGINE
+                ? new Set(C_ENGINE_CAPABILITIES)
+                : profile === PROFILE_NODE_TS_AGENT_WEB
+                  ? new Set([
+                      ...NODE_AGENT_CAPABILITIES,
+                      ...(frontend || e2e ? ['playwright-e2e'] : []),
+                      ...(nodeAgent.rag ? ['rag-pipeline'] : []),
+                    ])
+                  : new Set(BASE_CAPABILITIES);
   if (profile === PROFILE_WEB_H5_PHP) capabilities.add('playwright-e2e');
   if (profile === PROFILE_WEB_H5_PHP || profile === PROFILE_PHP_BACKEND) {
     if (serverRenderedPages) capabilities.add('backend-pagetest');
@@ -566,20 +690,24 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
           ? 0.85
           : unity.detected
             ? 0.95
-            : nodeAgent.detected
-              ? nodeAgent.webFramework && nodeAgent.nodeBackend
-                ? 0.92
-                : 0.85
-              : php
-                ? Math.min(
-                    0.95,
-                    0.55 +
-                      (composerExists ? 0.15 : 0) +
-                      (dockerCompose ? 0.1 : 0) +
-                      (api ? 0.1 : 0) +
-                      (frontend ? 0.05 : 0),
-                  )
-                : 0.2;
+            : cEngine.detected
+              ? cEngine.docker && cEngine.sdl3
+                ? 0.95
+                : 0.88
+              : nodeAgent.detected
+                ? nodeAgent.webFramework && nodeAgent.nodeBackend
+                  ? 0.92
+                  : 0.85
+                : php
+                  ? Math.min(
+                      0.95,
+                      0.55 +
+                        (composerExists ? 0.15 : 0) +
+                        (dockerCompose ? 0.1 : 0) +
+                        (api ? 0.1 : 0) +
+                        (frontend ? 0.05 : 0),
+                    )
+                  : 0.2;
 
   const nodeAgentOptional = [
     ...(frontend || e2e ? [] : ['playwright-e2e']),
@@ -615,6 +743,14 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
       nodeBackend: nodeAgent.nodeBackend,
       webFramework: nodeAgent.webFramework,
       rag: nodeAgent.rag,
+      c: cEngine.c,
+      cmake: cEngine.cmake,
+      cStandard: cEngine.cStandard,
+      sdl3: cEngine.sdl3,
+      sdlGpu: cEngine.sdlGpu,
+      cGraphicsEngine: cEngine.detected,
+      docker: cEngine.docker,
+      shaders: cEngine.shaders,
     },
     recommended: {
       profile: profile ?? 'unknown',
@@ -630,11 +766,13 @@ export async function detectProjectProfile(projectInput: string): Promise<Projec
                 ? []
                 : profile === PROFILE_UNITY3D
                   ? []
-                  : profile === PROFILE_NODE_TS_AGENT_WEB
-                    ? nodeAgentOptional
-                    : dockerCompose
-                      ? ['cronbackup-docker']
-                      : [],
+                  : profile === PROFILE_C_GRAPHICS_ENGINE
+                    ? []
+                    : profile === PROFILE_NODE_TS_AGENT_WEB
+                      ? nodeAgentOptional
+                      : dockerCompose
+                        ? ['cronbackup-docker']
+                        : [],
     },
     overrides,
     reasons,

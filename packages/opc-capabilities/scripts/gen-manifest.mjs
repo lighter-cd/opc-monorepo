@@ -78,6 +78,21 @@ const skillIds = [
   'agent-security',
   'llm-gateway',
   'rag-pipeline',
+  'c-sdl3-engine',
+  'c-sdl3-docker',
+  'c-sdl3-gpu',
+  'c-shader-pipeline',
+  'c-engine-testing',
+];
+
+const cSkillIds = [
+  'cmake',
+  'static-analysis',
+  'sanitizers',
+  'valgrind',
+  'custom-allocators',
+  'memory-safe-c-cpp',
+  'gdb',
 ];
 
 const unitySkillIds = [
@@ -129,6 +144,20 @@ const capabilities = [
     targets: ['cli'],
   },
   {
+    id: 'c-engine-doctor',
+    kind: 'cli',
+    version,
+    entry: 'dist/cli/c-engine-doctor.js',
+    targets: ['cli'],
+  },
+  {
+    id: 'c-engine-build',
+    kind: 'cli',
+    version,
+    entry: 'dist/cli/c-engine-build.js',
+    targets: ['cli'],
+  },
+  {
     id: 'opc-projects',
     kind: 'mcp',
     version,
@@ -140,6 +169,7 @@ const capabilities = [
       'detect_project_profile',
       'game_doctor',
       'agent_doctor',
+      'c_engine_doctor',
     ],
   },
   {
@@ -163,6 +193,13 @@ const capabilities = [
     path: 'skills/mcp-builder',
     targets,
   },
+  ...cSkillIds.map((id) => ({
+    id,
+    kind: 'skill',
+    version,
+    path: `skills/c/${id}`,
+    targets,
+  })),
   ...unitySkillIds.map((id) => ({
     id,
     kind: 'skill',
@@ -241,6 +278,25 @@ const profiles = {
       'backend-apitest',
     ],
     optionalCapabilities: ['playwright-e2e', 'rag-pipeline'],
+  },
+  'c-graphics-engine': {
+    title: 'C + SDL3 graphics engine',
+    description:
+      'Pure C99/C11 SDL3 graphics engine with Dockerized development/release, SDL_GPU, offline shader compilation, ASan/UBSan, Valgrind, clang-tidy/cppcheck, CMake and headless CTest.',
+    capabilities: [
+      'c-sdl3-engine',
+      'c-sdl3-docker',
+      'c-sdl3-gpu',
+      'c-shader-pipeline',
+      'c-engine-testing',
+      'cmake',
+      'static-analysis',
+      'sanitizers',
+      'valgrind',
+      'custom-allocators',
+      'memory-safe-c-cpp',
+      'gdb',
+    ],
   },
   'wechat-miniprogram': {
     title: 'WeChat Mini Program',

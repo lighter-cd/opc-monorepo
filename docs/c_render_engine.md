@@ -378,3 +378,23 @@ docker run --rm -it \
 **第三，`SDL_shadercross` 的构建是镜像中唯一的“脆弱环节”。** 它依赖 SPIRV-Cross 的特定 CMake 目标，而上游的构建行为可能变化。如果 `docker build` 在 SDL_shadercross 阶段失败，优先检查 `spirv_cross_c_sharedConfig.cmake` 是否存在于 `/usr/local/lib/cmake/` 下，以及 `SDL_shadercross` 的 `find_package` 是否指向了正确的路径。这个环节的修复成本不高，但它需要被记录为一个已知的维护点。
 
 **第四，HLSL 着色器的编译应当发生在构建阶段，而不是 Docker 容器的运行时。** `sdshadercross` 的命令行工具在镜像构建完成后是稳定的；在每次运行容器时重新编译着色器，会把翻译工具的延迟和潜在的不确定性带入游戏启动路径。离线编译产出的 `.spv` / `.dxil` / `.msl` 应当作为资源打包进最终产品，容器只负责消费它们。
+
+## 九、OPC 能力落地
+
+本项目把上述 C/SDL3 图形引擎开发约定注册为 `c-graphics-engine` profile：
+
+- Skills：
+  - OPC 原创：`c-sdl3-engine`、`c-sdl3-docker`、`c-sdl3-gpu`、`c-shader-pipeline`、`c-engine-testing`；
+  - 导入（MIT）：`cmake`、`static-analysis`、`sanitizers`、`valgrind`、`custom-allocators`、`memory-safe-c-cpp`、`gdb`。
+- 只读诊断：`opc-c-engine-doctor` / MCP `c_engine_doctor`，检查 CMake C 标准、SDL3、ASan/UBSan、Docker 工具链、clang-tidy/cppcheck/Valgrind、CTest、shaders、arena/所有权。
+- Docker 构建：`opc-c-engine-build`，支持 `image` / `build` / `test` / `analyze` / `release` / `shaders`；默认 dry-run，`--confirm` 才执行。
+- 约束：开发、测试、静态分析、发布全部在 Docker 内；宿主机不安装 C/SDL3 工具链；着色器离线编译。
+
+安装：
+
+```bash
+opc-maintain install \
+  --pack <pack> --ref dev \
+  --scope project --project /path/to/engine \
+  --profile c-graphics-engine --locale zh-cn --targets auto
+```

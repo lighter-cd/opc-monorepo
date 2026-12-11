@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectProjectProfile } from '../src/core/profile/detect.js';
+import { createCEngineProject } from './helpers/c-engine.js';
 
 const roots: string[] = [];
 
@@ -296,6 +297,53 @@ describe('project profile detection', () => {
     const report = await detectProjectProfile(project);
     expect(report.profile).toBe('web-h5-php');
     expect(report.detected.nodeAgent).toBe(false);
+  });
+
+  it('detects a C/SDL3 graphics engine and recommends the C skills', async () => {
+    const project = await createCEngineProject();
+    roots.push(project);
+
+    const report = await detectProjectProfile(project);
+    expect(report.profile).toBe('c-graphics-engine');
+    expect(report.detected).toMatchObject({
+      c: true,
+      cmake: true,
+      cStandard: '11',
+      sdl3: true,
+      cGraphicsEngine: true,
+      docker: true,
+      shaders: true,
+    });
+    expect(report.recommended.capabilities).toEqual(
+      expect.arrayContaining([
+        'c-sdl3-engine',
+        'c-sdl3-docker',
+        'c-sdl3-gpu',
+        'c-shader-pipeline',
+        'c-engine-testing',
+        'cmake',
+        'static-analysis',
+        'sanitizers',
+        'valgrind',
+        'custom-allocators',
+        'memory-safe-c-cpp',
+        'gdb',
+      ]),
+    );
+  });
+
+  it('does not classify a plain C CLI as a graphics engine', async () => {
+    const project = await makeProject();
+    await writeFile(
+      join(project, 'CMakeLists.txt'),
+      'cmake_minimum_required(VERSION 3.24)\nproject(tool LANGUAGES C)\n',
+    );
+    await mkdir(join(project, 'src'), { recursive: true });
+    await writeFile(join(project, 'src', 'main.c'), 'int main(void) { return 0; }\n');
+
+    const report = await detectProjectProfile(project);
+    expect(report.profile).not.toBe('c-graphics-engine');
+    expect(report.detected.cGraphicsEngine).toBe(false);
   });
   it('returns unknown for non-PHP projects', async () => {
     const project = await makeProject();

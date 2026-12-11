@@ -15,7 +15,9 @@ OPC 的**编程助手能力包**：只读项目扫描、项目类型检测、`op
 | CLI | `game-doctor` | 只读诊断 PixiJS H5/小游戏（版本、adapter 顺序、包体/工具链） |
 | CLI | `game-deploy` | 微信/抖音小游戏 preview/upload（默认 dry-run，`--confirm` 才联网） |
 | CLI | `agent-doctor` | 只读诊断 Node/TypeScript Agent（TS strict、SDK/MCP、密钥边界、bypassPermissions、WSS） |
-| MCP | `opc-projects` | `scan_projects` / `capability_status` / `detect_project_profile` / `game_doctor` / `agent_doctor` |
+| CLI | `c-engine-doctor` | 只读诊断 C/SDL3 图形引擎（CMake、SDL3、ASan、Docker、clang-tidy、CTest、shaders） |
+| CLI | `c-engine-build` | C/SDL3 Docker 构建/测试/分析/发布（默认 dry-run，`--confirm` 才执行） |
+| MCP | `opc-projects` | `scan_projects` / `capability_status` / `detect_project_profile` / `game_doctor` / `agent_doctor` / `c_engine_doctor` |
 | skill | `project-discovery` | 指示助手运行扫描并原样输出 |
 | skill | `hard-constraints` | 通用硬性质量约束 |
 | skill | `lnmp-docker` | LNMP Docker 环境 |
@@ -41,8 +43,14 @@ OPC 的**编程助手能力包**：只读项目扫描、项目类型检测、`op
 | skill | `agent-security` | Agent 安全、沙箱、跨租户隔离与审计 |
 | skill | `llm-gateway` | BYOK / 平台 key 统一 LLM Gateway |
 | skill | `rag-pipeline` | pgvector RAG 管道与租户过滤 |
+| skill | `c-sdl3-engine` | 纯 C + SDL3 图形引擎工程规范 |
+| skill | `c-sdl3-docker` | C/SDL3 Docker 开发、WSL2 GPU 与发布 |
+| skill | `c-sdl3-gpu` | SDL3 GPU 管线、资源生命周期与无头测试 |
+| skill | `c-shader-pipeline` | HLSL → SPIR-V/DXIL/MSL 离线编译 |
+| skill | `c-engine-testing` | CTest、ASan/UBSan、Valgrind、黄金图像与 Docker CI |
+| skill | `cmake` / `static-analysis` / `sanitizers` / `valgrind` / `custom-allocators` / `memory-safe-c-cpp` / `gdb` | 导入的 C 低层工程 skills（MIT，英文） |
 
-大多数 skills 提供 `zh-cn` 和 `en` 两套目录；安装时通过 `--locale` 选择。`mcp-builder` 与 Unity 专项 skill 为英文，中文安装保留英文参考并配合 OPC 中文总览/架构 skill。
+大多数 skills 提供 `zh-cn` 和 `en` 两套目录；安装时通过 `--locale` 选择。`mcp-builder`、Unity 专项 skill 和 `skills/c/*` 为英文，中文安装保留英文参考并配合 OPC 中文总览/架构 skill。
 
 ## 项目 profile
 
@@ -58,6 +66,7 @@ manifest 增加 `profiles`，按项目类型组织 skills：
 | `pixijs-douyin` | PixiJS 抖音小游戏 |
 | `unity3d` | Unity 3D 游戏 |
 | `node-ts-agent-web` | Node.js + TypeScript Web Agent 应用 |
+| `c-graphics-engine` | 纯 C + SDL3 图形引擎 |
 
 `web-h5-php` 的框架技能按检测结果选择：
 
@@ -76,6 +85,8 @@ manifest 增加 `profiles`，按项目类型组织 skills：
 
 `node-ts-agent-web` 默认包含 `typescript-node`、`agent-web-app`、`claude-agent-sdk`、`mcp-builder`、`agent-security`、`llm-gateway`、`hard-constraints`、`backend-apitest`；检测到 Web/E2E 时追加 `playwright-e2e`，检测到 pgvector/向量库依赖时追加 `rag-pipeline`。`mcp-builder` 为 Apache-2.0 英文官方 skill；其余 Agent skill 为 OPC 中英文原创。
 
+`c-graphics-engine` 包含 OPC 原创的 `c-sdl3-engine` / `c-sdl3-docker` / `c-sdl3-gpu` / `c-shader-pipeline` / `c-engine-testing`，以及 7 个 MIT 的 C 低层工程 skill（`cmake`、`static-analysis`、`sanitizers`、`valgrind`、`custom-allocators`、`memory-safe-c-cpp`、`gdb`）。开发、测试、静态分析和发布都要求 Docker；`c-engine-build` 默认只打印 Docker 命令，`--confirm` 才执行。
+
 ## 使用
 
 ```bash
@@ -87,6 +98,20 @@ opc-game-doctor doctor --project /path/to/project --format json
 
 # 只读诊断 Node/TypeScript Agent 应用
 opc-agent-doctor doctor --project /path/to/project --format json
+
+# 只读诊断 C/SDL3 图形引擎
+opc-c-engine-doctor doctor --project /path/to/engine --format json
+
+# C/SDL3 Docker 构建（默认 dry-run）
+opc-c-engine-build image   --project /path/to/engine
+opc-c-engine-build build   --project /path/to/engine --build-type Debug --jobs 8
+opc-c-engine-build test    --project /path/to/engine
+opc-c-engine-build analyze --project /path/to/engine
+opc-c-engine-build release --project /path/to/engine
+opc-c-engine-build shaders --project /path/to/engine --platform VULKAN
+
+# 真正执行
+opc-c-engine-build test --project /path/to/engine --confirm
 
 # preview/upload：默认只打印计划
 opc-game-deploy preview --project /path/to/project
@@ -116,6 +141,16 @@ opc-maintain install \
   --scope project \
   --project /path/to/agent-app \
   --profile node-ts-agent-web \
+  --locale zh-cn \
+  --targets auto
+
+# C/SDL3 图形引擎项目
+opc-maintain install \
+  --pack <pack-dir|pack.tar.gz> \
+  --ref dev \
+  --scope project \
+  --project /path/to/engine \
+  --profile c-graphics-engine \
   --locale zh-cn \
   --targets auto
 ```

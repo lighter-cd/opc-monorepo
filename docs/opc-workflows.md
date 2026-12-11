@@ -1,6 +1,6 @@
 # OPC 能力 profile、Skills 与项目级安装
 
-> 状态：**M1–M4 已完成；M5.1 / M5.2.1–M5.2.5 / M5.3 / M5.4 已完成**  
+> 状态：**M1–M4 已完成；M5.1 / M5.2.1–M5.2.5 / M5.3 / M5.4 / M5.5 已完成**
 > 目标：以 `opc-capabilities` 为能力注册表，以 `opc-maintenance` 为安装器，把“某类项目需要的 CLI/MCP/skills”按 profile 安装到 Agent 的项目级目录。  
 > 首个目标：**Web/H5 + PHP 后端**。  
 > `opc-workflows` bridge 插件 + hub 直接执行 flow：**暂缓**。
@@ -147,6 +147,11 @@ M5 后续新增：
 - `awesome-gamedev-agent-skills` 的 9 个 Unity skill（Apache-2.0）；
 - Anthropic `mcp-builder`（Apache-2.0）；
 - OPC 原创的 `typescript-node`、`agent-web-app`、`claude-agent-sdk`、`agent-security`、`llm-gateway`、`rag-pipeline`（中英文）。
+
+M5.5 新增：
+
+- OPC 原创的 `c-sdl3-engine`、`c-sdl3-docker`、`c-sdl3-gpu`、`c-shader-pipeline`、`c-engine-testing`（中英文）；
+- `mohitmishra786/low-level-dev-skills` 的 7 个 C 低层 skill（MIT）：`cmake`、`static-analysis`、`sanitizers`、`valgrind`、`custom-allocators`、`memory-safe-c-cpp`、`gdb`。
 
 来源与 License 统一记录在 `packages/opc-capabilities/skills/ATTRIBUTION.md`。
 
@@ -464,6 +469,76 @@ M5 按下面顺序推进。每一步都遵循同一模式：
 | `aws-samples/sample-cloud-native-nanoclaw` | MIT | Agent 平台架构参考，不复制 |
 | `aws-samples/sample-agent-platform-with-agentcore` | MIT-style | Agent 平台架构参考，不复制 |
 
+### M5.5 C 语言开发图形引擎（已完成）
+
+**目标 profile**：`c-graphics-engine`
+
+**检测信号**：
+
+- `CMakeLists.txt` 声明 `LANGUAGES C` / `project(... C)`；
+- `CMAKE_C_STANDARD`、`src/*.c` / `include/*.h`；
+- `find_package(SDL3)`、`SDL3::SDL3`、`SDL_shadercross`；
+- `shaders/`、`*.hlsl` / `*.glsl` / `*.spv` / `*.msl` / `*.dxil`；
+- `Dockerfile` / `docker/Dockerfile` / compose；
+- `CMAKE_EXPORT_COMPILE_COMMANDS`、`.clang-tidy`、CTest。
+
+**Skills**：
+
+- OPC 原创（中英文）：
+  - `c-sdl3-engine`：分层、所有权/arena、错误路径、帧循环、GPU 资源生命周期、C# 边界；
+  - `c-sdl3-docker`：Dockerfile、SDL3/Vulkan 依赖、SDL_shadercross builder、WSL2 `/dev/dxg`/WSLg、Debug/Release/分析/发布命令；
+  - `c-sdl3-gpu`：SDL_GPU device/swapchain、command buffer、pipeline、buffer/texture/sampler、无头渲染；
+  - `c-shader-pipeline`：HLSL → SPIR-V/DXIL/MSL、SPIRV-Cross C API、构建阶段编译、产物打包；
+  - `c-engine-testing`：CTest、ASan/UBSan、Valgrind、clang-tidy/cppcheck、黄金图像、Docker CI。
+- 导入（MIT，英文）：
+  - `cmake`
+  - `static-analysis`
+  - `sanitizers`
+  - `valgrind`
+  - `custom-allocators`
+  - `memory-safe-c-cpp`
+  - `gdb`
+
+**工具**：
+
+- 新增只读 `opc-c-engine-doctor` CLI 与 `c_engine_doctor` MCP：
+  - CMake C 语言/C 标准、SDL3、编译数据库；
+  - `-Wall/-Wextra/-Werror`、ASan/UBSan；
+  - Dockerfile 与 clang-tidy/cppcheck/Valgrind/Vulkan 工具链；
+  - `.clang-tidy`、CTest、shaders、SDL 入口、arena/所有权、build 忽略。
+- 新增 `opc-c-engine-build` Docker CLI：
+  - `image` / `build` / `test` / `analyze` / `release` / `shaders`；
+  - 默认 dry-run，`--confirm` 才执行 `docker build/run`；
+  - 固定模板 + 白名单参数，不接受任意 shell；
+  - 所有构建、测试、静态分析和发布都在容器内。
+
+**Docker 约束**：
+
+- 开发、测试、静态分析、发布全部基于 Docker；
+- 宿主机不安装 SDL3/clang-tidy/Valgrind/编译器；
+- WSL2 项目放在 Linux 文件系统；GPU 用 `/dev/dxg`，窗口用 WSLg；
+- Release 产物在容器内生成；
+- 着色器在构建阶段离线编译，不在运行时编译。
+
+**开源复用清单**：
+
+| 来源 | License | 决策 |
+| --- | --- | --- |
+| `mohitmishra786/low-level-dev-skills` | MIT | 导入 `cmake`、`static-analysis`、`sanitizers`、`valgrind`、`custom-allocators`、`memory-safe-c-cpp`、`gdb` |
+| `ibitato/std-c99-proj-skill` | MIT | 评估后不导入：C99/arena/Valgrind 思路吻合，但脚本基于 Podman；改为 OPC Docker 版 |
+| `Nebulavenus/forge-gpu` | zlib | 评估后不导入：SDL3 GPU 教学与 skill 与 `forge_*` 头文件/课程强耦合；作为外部参考 |
+| `wshobson/agents` → `memory-safety-patterns` | MIT | 与已导入 `memory-safe-c-cpp` 重叠，不重复导入 |
+| `felipeerias/clangd-mcp-server` | MPL-2.0 | 评估后不导入：文件级 copyleft，且 MCP 会引入额外常驻进程 |
+| `ibuildrun/clangd-mcp` | MIT | 作为未来可选 C/C++ 语义工具参考，不纳入首批 |
+
+**验收**：
+
+- 识别 CMake + C + SDL3 + Docker 项目；
+- 项目级安装 `c-graphics-engine`；
+- Agent 能按 skill 编写 C/SDL3 渲染代码并给出 Docker 构建/测试/发布步骤；
+- doctor 能发现缺少 Docker、ASan、clang-tidy、CTest、build 忽略等问题；
+- `c-engine-build` 默认不执行 Docker，`--confirm` 才运行。
+
 ### M5 验收顺序
 
 | 顺序 | profile | 交付重点 | 状态 |
@@ -472,6 +547,7 @@ M5 按下面顺序推进。每一步都遵循同一模式：
 | 2 | `pixijs-h5` / `pixijs-wechat` / `pixijs-douyin` | H5、微信、抖音、Game Doctor、preview/upload 已完成 | M5.2.1–M5.2.5 已完成 |
 | 3 | `unity3d` | Unity skills + 检测 | 已完成（batchmode 工具后置） |
 | 4 | `node-ts-agent-web` | Node/TS/Web/Agent skills + 检测 + Agent Doctor | 已完成 |
+| 5 | `c-graphics-engine` | C/SDL3 skills + 检测 + C Engine Doctor + Docker 构建 CLI | 已完成 |
 
 ---
 

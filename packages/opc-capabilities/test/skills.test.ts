@@ -46,6 +46,24 @@ describe('imported skills', () => {
     expect(await readFile(join(SKILLS, 'unity', 'NOTICE'), 'utf8')).toContain('Apache');
   });
 
+  it('has the imported C low-level skills and MIT license', async () => {
+    for (const id of [
+      'cmake',
+      'static-analysis',
+      'sanitizers',
+      'valgrind',
+      'custom-allocators',
+      'memory-safe-c-cpp',
+      'gdb',
+    ]) {
+      const text = await readFile(join(SKILLS, 'c', id, 'SKILL.md'), 'utf8');
+      expect(frontmatterName(text)).toBe(id);
+    }
+    expect(await readFile(join(SKILLS, 'c', 'LICENSE-MIT'), 'utf8')).toContain(
+      'MIT License',
+    );
+  });
+
   it('has the official PixiJS skill', async () => {
     const text = await readFile(join(SKILLS, 'pixijs', 'SKILL.md'), 'utf8');
     expect(frontmatterName(text)).toBe('pixijs');
@@ -84,6 +102,11 @@ describe('imported skills', () => {
       'agent-security',
       'llm-gateway',
       'rag-pipeline',
+      'c-sdl3-engine',
+      'c-sdl3-docker',
+      'c-sdl3-gpu',
+      'c-shader-pipeline',
+      'c-engine-testing',
     ];
     for (const id of ids) {
       expect(await skillDirs('zh-cn')).toContain(id);

@@ -14,7 +14,9 @@
     "opc-projects-mcp": "dist/mcp/server.js",
     "opc-game-doctor": "dist/cli/game-doctor.js",
     "opc-game-deploy": "dist/cli/game-deploy.js",
-    "opc-agent-doctor": "dist/cli/agent-doctor.js"
+    "opc-agent-doctor": "dist/cli/agent-doctor.js",
+    "opc-c-engine-doctor": "dist/cli/c-engine-doctor.js",
+    "opc-c-engine-build": "dist/cli/c-engine-build.js"
   },
   "files": [
     "dist/",

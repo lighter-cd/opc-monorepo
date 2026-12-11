@@ -7,6 +7,7 @@ import { scanProjects } from '../core/scan/index.js';
 import { detectProjectProfile } from '../core/profile/detect.js';
 import { doctorGame } from '../core/doctor/game.js';
 import { doctorAgent } from '../core/doctor/agent.js';
+import { doctorCEngine } from '../core/doctor/c-engine.js';
 import { exists, expandHome, isDirectory, opcHome, readJson, readPackageVersion } from '../util/fs.js';
 
 /**
@@ -145,6 +146,19 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'c_engine_doctor',
+    description:
+      '只读诊断 C/SDL3 图形引擎：CMake C 标准、SDL3、编译数据库、警告/ASan、Docker 工具链、clang-tidy/cppcheck/Valgrind、CTest、shaders、arena/所有权。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: '项目绝对路径' },
+      },
+      required: ['project'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function textResult(value: unknown): unknown {
@@ -191,6 +205,13 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<un
       throw new Error('project 必须是非空字符串');
     }
     return textResult(await doctorAgent(project));
+  }
+  if (name === 'c_engine_doctor') {
+    const project = args['project'];
+    if (typeof project !== 'string' || project.trim() === '') {
+      throw new Error('project 必须是非空字符串');
+    }
+    return textResult(await doctorCEngine(project));
   }
   throw new Error(`未知工具：${name}`);
 }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { handleRequest } from '../src/mcp/handler.js';
+import { createCEngineProject } from './helpers/c-engine.js';
 
 const roots: string[] = [];
 
@@ -39,6 +40,7 @@ describe('opc-projects MCP', () => {
       'detect_project_profile',
       'game_doctor',
       'agent_doctor',
+      'c_engine_doctor',
     ]);
   });
 
@@ -64,6 +66,25 @@ describe('opc-projects MCP', () => {
     const content = (called?.result as { content: Array<{ text: string }> }).content;
     const report = JSON.parse(content[0]?.text ?? '{}') as { profile: string; summary: { error: number } };
     expect(report.profile).toBe('node-ts-agent-web');
+    expect(report.summary.error).toBe(0);
+  });
+
+  it('runs c_engine_doctor through MCP', async () => {
+    const project = await createCEngineProject();
+    roots.push(project);
+
+    const called = await handleRequest({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'c_engine_doctor', arguments: { project } },
+    });
+    const content = (called?.result as { content: Array<{ text: string }> }).content;
+    const report = JSON.parse(content[0]?.text ?? '{}') as {
+      profile: string;
+      summary: { error: number };
+    };
+    expect(report.profile).toBe('c-graphics-engine');
     expect(report.summary.error).toBe(0);
   });
 

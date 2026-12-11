@@ -96,6 +96,24 @@
         "rag-pipeline"
       ]
     },
+    "c-graphics-engine": {
+      "title": "C + SDL3 graphics engine",
+      "description": "Pure C99/C11 SDL3 graphics engine with Dockerized development/release, SDL_GPU, offline shader compilation, ASan/UBSan, Valgrind, clang-tidy/cppcheck, CMake and headless CTest.",
+      "capabilities": [
+        "c-sdl3-engine",
+        "c-sdl3-docker",
+        "c-sdl3-gpu",
+        "c-shader-pipeline",
+        "c-engine-testing",
+        "cmake",
+        "static-analysis",
+        "sanitizers",
+        "valgrind",
+        "custom-allocators",
+        "memory-safe-c-cpp",
+        "gdb"
+      ]
+    },
     "wechat-miniprogram": {
       "title": "WeChat Mini Program",
       "description": "Native WeChat mini program with TypeScript, Vant Weapp, mobx-miniprogram and Jest component tests.",
@@ -179,6 +197,26 @@
       "sha256": "d345cabe39202eaf4857eb4c1e2b1609dedbb9418b408e7c4ed6387ba5a62d45"
     },
     {
+      "id": "c-engine-doctor",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/c-engine-doctor.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "1734e539b4aaa50be5bd4af1a241a2f1b49061d4efa4832f1c40638fc91bf469"
+    },
+    {
+      "id": "c-engine-build",
+      "kind": "cli",
+      "version": "0.2.1",
+      "entry": "dist/cli/c-engine-build.js",
+      "targets": [
+        "cli"
+      ],
+      "sha256": "de0d5921915bddacf7b376a16b30bf4d5e4617393dc0c30eb13e97c7dc1714f2"
+    },
+    {
       "id": "opc-projects",
       "kind": "mcp",
       "version": "0.2.1",
@@ -195,7 +233,8 @@
         "capability_status",
         "detect_project_profile",
         "game_doctor",
-        "agent_doctor"
+        "agent_doctor",
+        "c_engine_doctor"
       ],
       "sha256": "3390c731915a8860c9a457c621b7ab2b603c580e8405e89e2b153e00810ae0bb"
     },
@@ -240,6 +279,104 @@
         "codebuddy"
       ],
       "sha256": "7dfe11a85160a1894205013c9fc4308c7fd8209633eb08b02002963f89cfcbdf"
+    },
+    {
+      "id": "cmake",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/cmake",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "e0601cf55e087647b8a45304eaa2da59eb18f96270d8c363e5e22c11fd93b092"
+    },
+    {
+      "id": "static-analysis",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/static-analysis",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "304b43604fdc819a01cd265ab40048c663e9c13d9067814b051026828c6fa415"
+    },
+    {
+      "id": "sanitizers",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/sanitizers",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "61d4f5d4d1e3bb4d3345943d30e9910b905f76093e9457d2f8c537b0fd9fae8d"
+    },
+    {
+      "id": "valgrind",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/valgrind",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "db2080f02e802f7c33da80c1eed4d2f56ceaf55ac4556cde14520c8d46715a61"
+    },
+    {
+      "id": "custom-allocators",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/custom-allocators",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "e50b74d46b497be38894aa918e922ea67283bef49c6f656856614ebf1fc2475d"
+    },
+    {
+      "id": "memory-safe-c-cpp",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/memory-safe-c-cpp",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "6d648f50f55534afb6a268ac4adadab7b85f7e2e9a4cc8be319dd043e68ebef1"
+    },
+    {
+      "id": "gdb",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/c/gdb",
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "ee80a62e56df8e159b969725ab3b36a9b4ac6b9fbcf7b0ab481cbfba53269285"
     },
     {
       "id": "unity-csharp-scripting",
@@ -786,6 +923,106 @@
         "codebuddy"
       ],
       "sha256": "14e2d1b1c3cba6b0b1d52a348c2aa469f74db6355aa3f74719b681312917508a"
+    },
+    {
+      "id": "c-sdl3-engine",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/c-sdl3-engine",
+      "locales": {
+        "en": {
+          "path": "skills/en/c-sdl3-engine",
+          "sha256": "24a9da3cd359f217b8f52feedcd2efe63b63c60a30392c2336cf1474dd56d81d"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "2c16605d8f7031dfded91546d91d59f5365f5b63c9b12788c75ceb6b81ff992d"
+    },
+    {
+      "id": "c-sdl3-docker",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/c-sdl3-docker",
+      "locales": {
+        "en": {
+          "path": "skills/en/c-sdl3-docker",
+          "sha256": "e0f7d1edcd041513ac28bf9ee20d5b3e9fb142f994b2620ae8e56c910178630b"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "a30a7844cfd59dac5e51e78d853b7014ebdb1892dfc400f9cea3d0e19b69d90b"
+    },
+    {
+      "id": "c-sdl3-gpu",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/c-sdl3-gpu",
+      "locales": {
+        "en": {
+          "path": "skills/en/c-sdl3-gpu",
+          "sha256": "9000271c46c9049b55978f227c787ad58dfe4ca9fa287f508146ebd8dc8c3ed4"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "5a7a884bebf83c5a307c65827c74dca70a79497d33bb8a3cc54fedbef8265764"
+    },
+    {
+      "id": "c-shader-pipeline",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/c-shader-pipeline",
+      "locales": {
+        "en": {
+          "path": "skills/en/c-shader-pipeline",
+          "sha256": "ae08026adb7f3c32792f7d5f899fc679f3cc0ce448fec0aaf31342190713ca69"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "fd2981d8fcc00f5576e7aa9446721ba3c362e35e1c9715ae9f7d9d7fd1ca4998"
+    },
+    {
+      "id": "c-engine-testing",
+      "kind": "skill",
+      "version": "0.2.1",
+      "path": "skills/zh-cn/c-engine-testing",
+      "locales": {
+        "en": {
+          "path": "skills/en/c-engine-testing",
+          "sha256": "1c797ff7e21301a9950413de3badf193360c0b306de60bd331bf3838fe7090d8"
+        }
+      },
+      "targets": [
+        "claude-code",
+        "codex",
+        "opencode",
+        "deepseek-harness",
+        "codebuddy"
+      ],
+      "sha256": "1518daf74cbbc53265f8591acf874d5a667a56b253d750ed95634799479a5c96"
     }
   ]
 }

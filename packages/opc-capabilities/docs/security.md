@@ -44,6 +44,18 @@
 `tt-minigame-ide-cli`。微信私钥只从 `WX_PRIVATE_KEY` 或 `--private-key-path` 读取，
 临时私钥文件权限为 0600 并在结束后删除；不会打印私钥内容。
 
+`c-engine-doctor` 是只读诊断：
+
+- 读取 `CMakeLists.txt`、`CMakePresets.json`、`Dockerfile`、`.clang-tidy`、`.gitignore`；
+- 在 `src/` / `source/` / `include/` / `app/` 下抽样最多 200 个 `.c`/`.h` 文件，
+  每个最多 256 KiB，用于检查 SDL 入口、arena/所有权和是否在运行时调用 `sdshadercross`；
+- 不执行 CMake/Docker/编译器，不写配置，不输出源码正文。
+
+`c-engine-build` 默认只打印 Docker 命令；只有显式 `--confirm` 才执行
+`docker build` / `docker run`。命令由固定模板生成，镜像名/构建类型/并行数/着色器
+平台都做白名单校验；不接受任意 shell 字符串。所有构建、测试、静态分析和发布都在
+容器内完成，宿主机不安装 C 工具链。
+
 ## 部署边界
 
 - `preview`/`upload` 是显式本地部署动作，不进入 MCP；
